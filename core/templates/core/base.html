@@ -1,6 +1,6 @@
-{% load static %}
+{% load static i18n %}
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ LANGUAGE_CODE }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -99,6 +99,28 @@
       </ul>
 
       <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+        <div class="dropdown">
+          <button class="btn btn-outline-light btn-sm dropdown-toggle rounded-pill px-3"
+                  data-bs-toggle="dropdown">
+            <i class="fas fa-globe me-1"></i>{% get_current_language as CURRENT_LANGUAGE %}{{ CURRENT_LANGUAGE|upper }}
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark">
+            {% get_available_languages as AVAILABLE_LANGUAGES %}
+            {% for lang_code, lang_name in AVAILABLE_LANGUAGES %}
+              <li>
+                <form action="{% url 'set_language' %}" method="post" class="m-0">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.path }}">
+                  <input type="hidden" name="language" value="{{ lang_code }}">
+                  <button type="submit" class="dropdown-item{% if lang_code == CURRENT_LANGUAGE %} active{% endif %}">
+                    {{ lang_name }}
+                  </button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+
         <button class="btn btn-donate btn-sm" data-bs-toggle="modal" data-bs-target="#donationModal">
           <i class="fas fa-heart me-1"></i>Faire un Don
         </button>

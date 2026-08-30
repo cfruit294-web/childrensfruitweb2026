@@ -384,6 +384,9 @@ class BlogPost(models.Model):
     thumbnail   = models.ImageField(upload_to='blog/', blank=True, null=True, verbose_name='Image')
     excerpt     = models.TextField(max_length=300, blank=True, verbose_name='Résumé')
     content     = models.TextField(verbose_name='Contenu')
+    title_en    = models.CharField(max_length=255, blank=True, verbose_name='Titre (EN)')
+    excerpt_en  = models.TextField(max_length=300, blank=True, verbose_name='Résumé (EN)')
+    content_en  = models.TextField(blank=True, verbose_name='Contenu (EN)')
     is_published = models.BooleanField(default=False, verbose_name='Publié')
     created_at  = models.DateTimeField(auto_now_add=True)
     updated_at  = models.DateTimeField(auto_now=True)
@@ -393,9 +396,27 @@ class BlogPost(models.Model):
         verbose_name = 'Article de blog'
         verbose_name_plural = 'Articles de blog'
 
+    def get_title(self):
+        from django.utils.translation import get_language
+        if get_language() == 'en' and self.title_en:
+            return self.title_en
+        return self.title
+
+    def get_excerpt(self):
+        from django.utils.translation import get_language
+        if get_language() == 'en' and self.excerpt_en:
+            return self.excerpt_en
+        return self.excerpt
+
+    def get_content(self):
+        from django.utils.translation import get_language
+        if get_language() == 'en' and self.content_en:
+            return self.content_en
+        return self.content
+
     @property
     def read_time(self):
-        words = len(self.content.split())
+        words = len(self.get_content().split())
         minutes = max(1, round(words / 200))
         return minutes
 

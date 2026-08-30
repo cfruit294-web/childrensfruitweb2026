@@ -1,8 +1,8 @@
 {% extends 'core/base.html' %}
 {% load static %}
 
-{% block title %}{{ post.title }} — Blog Children's Fruit{% endblock %}
-{% block meta_desc %}{{ post.excerpt|default:post.content|truncatechars:160 }}{% endblock %}
+{% block title %}{{ post.get_title }} — Blog Children's Fruit{% endblock %}
+{% block meta_desc %}{{ post.get_excerpt|default:post.get_content|truncatechars:160 }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -155,7 +155,7 @@
           <i class="fas fa-tag me-1"></i>{{ post.get_category_display }}
         </a>
         <h1 class="text-white fw-800 mb-4" style="font-size:clamp(1.5rem,3vw,2.4rem);line-height:1.25;">
-          {{ post.title }}
+          {{ post.get_title }}
         </h1>
         <div class="d-flex flex-wrap align-items-center justify-content-center gap-3"
              style="color:rgba(255,255,255,.55);font-size:.82rem;">
@@ -180,21 +180,21 @@
 
         {% if post.thumbnail %}
         <div class="mb-4 rounded-xl overflow-hidden shadow-card">
-          <img src="{{ post.thumbnail.url }}" alt="{{ post.title }}"
+          <img src="{{ post.thumbnail.url }}" alt="{{ post.get_title }}"
                style="width:100%;max-height:440px;object-fit:cover;" loading="lazy">
         </div>
         {% endif %}
 
-        {% if post.excerpt %}
+        {% if post.get_excerpt %}
         <div class="p-4 mb-4 rounded-xl" style="background:rgba(0,104,55,.07);border-left:4px solid var(--green);">
           <p class="mb-0 fw-600" style="color:var(--green);font-size:.97rem;font-style:italic;line-height:1.7;">
-            {{ post.excerpt }}
+            {{ post.get_excerpt }}
           </p>
         </div>
         {% endif %}
 
         <div class="bg-white p-4 p-lg-5 rounded-xl shadow-card">
-          <div class="blog-content">{{ post.content|safe }}</div>
+          <div class="blog-content">{{ post.get_content|safe }}</div>
         </div>
 
         <!-- Partage -->
@@ -207,11 +207,11 @@
                target="_blank" rel="noopener" class="share-btn text-white" style="background:#1877f2;">
               <i class="fab fa-facebook-f"></i> Facebook
             </a>
-            <a href="https://twitter.com/intent/tweet?url={{ request.build_absolute_uri }}&text={{ post.title|urlencode }}"
+            <a href="https://twitter.com/intent/tweet?url={{ request.build_absolute_uri }}&text={{ post.get_title|urlencode }}"
                target="_blank" rel="noopener" class="share-btn text-white" style="background:#1da1f2;">
               <i class="fab fa-twitter"></i> Twitter
             </a>
-            <a href="https://wa.me/?text={{ post.title|urlencode }}%20{{ request.build_absolute_uri }}"
+            <a href="https://wa.me/?text={{ post.get_title|urlencode }}%20{{ request.build_absolute_uri }}"
                target="_blank" rel="noopener" class="share-btn text-white" style="background:#25d366;">
               <i class="fab fa-whatsapp"></i> WhatsApp
             </a>
@@ -250,7 +250,7 @@
                  style="padding:.5rem;border-radius:10px;transition:background .15s;"
                  onmouseover="this.style.background='var(--green-pale)'" onmouseout="this.style.background=''">
                 {% if rp.thumbnail %}
-                  <img src="{{ rp.thumbnail.url }}" alt="{{ rp.title }}"
+                  <img src="{{ rp.thumbnail.url }}" alt="{{ rp.get_title }}"
                        style="width:60px;height:60px;object-fit:cover;border-radius:8px;flex-shrink:0;">
                 {% else %}
                   <div style="width:60px;height:60px;border-radius:8px;background:var(--green-pale);
@@ -259,7 +259,7 @@
                   </div>
                 {% endif %}
                 <div class="overflow-hidden">
-                  <div class="fw-600 text-dark" style="font-size:.82rem;line-height:1.35;">{{ rp.title }}</div>
+                  <div class="fw-600 text-dark" style="font-size:.82rem;line-height:1.35;">{{ rp.get_title }}</div>
                   <div class="text-muted mt-1" style="font-size:.7rem;">
                     {{ rp.created_at|date:"d M Y" }} · {{ rp.read_time }} min
                   </div>

@@ -110,7 +110,8 @@ class BlogPostAdmin(admin.ModelAdmin):
     readonly_fields = ('created_at', 'updated_at')
     fieldsets = (
         (None, {'fields': ('title', 'slug', 'author', 'category', 'is_published')}),
-        ('Contenu', {'fields': ('thumbnail', 'excerpt', 'content')}),
+        ('Contenu (Français)', {'fields': ('thumbnail', 'excerpt', 'content')}),
+        ('Contenu (English)', {'fields': ('title_en', 'excerpt_en', 'content_en'), 'classes': ('collapse',)}),
         ('Dates', {'fields': ('created_at', 'updated_at')}),
     )
     actions = ['publish_posts', 'unpublish_posts']
