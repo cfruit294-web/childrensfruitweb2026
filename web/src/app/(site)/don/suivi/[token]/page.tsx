@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: PageProps<"/don/sui
     q<Method>("select id, name, description, country, recipient, identifier, instructions from payment_methods where active and currency = $1 order by country, name", [d.currency]),
     getCurrencies(), getUser(),
   ]);
-  const open = d.status !== "verified" && d.status !== "cancelled";
+  const open = d.status !== "verified" && d.status !== "cancelled" && !d.validating;
   const receipt = d.receipt_id && !d.receipt_revoked;
   return (
     <div className="don section"><div className="container narrow-2">
@@ -39,6 +39,7 @@ export default async function Page({ params, searchParams }: PageProps<"/don/sui
       <div className="panel">
         <DonationSummary d={d} />
         {d.status_note && <p className="note note-warn"><strong>Message de notre équipe :</strong> {d.status_note}</p>}
+        {d.validating && <p className="note note-ok">Votre paiement a été vérifié par notre équipe. Il attend la validation finale : vous recevrez ensuite votre décharge.</p>}
         {receipt && (d.receipt_file
           ? <a className="btn btn-gold" href={`/don/suivi/${encodeURIComponent(token)}/decharge`}>Télécharger ma décharge (PDF)</a>
           : <p className="note note-warn">Votre don est confirmé. Le document PDF est en préparation : il apparaîtra ici.</p>)}

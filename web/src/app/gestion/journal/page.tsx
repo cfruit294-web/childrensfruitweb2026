@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/dons/action-form";
 import { Badge, currencyOptions, Field, Select } from "@/components/dons/fields";
-import { day, Fold, PER_PAGE, pageOf, Pages, stamp, type Search } from "@/components/gestion/ui";
+import { Filters } from "@/components/gestion/kit";
+import { day, Fold, PER_PAGE, pageOf, Pages, stamp, text, type Search } from "@/components/gestion/ui";
 import { listAccounts, listProjects, today } from "@/lib/accounting";
 import { requirePermission } from "@/lib/auth";
 import { one, q } from "@/lib/db";
@@ -14,10 +15,10 @@ import { addManualEntry, reverseEntry, setPeriod } from "../actions";
 export const metadata: Metadata = { title: "Journal" };
 type Entry = { id: number; number: string; entry_date: string; description: string; kind: keyof typeof ENTRY_KINDS; currency: string; file_id: string | null; author: string; signers: string | null; created_at: Date; reversed: boolean; lines: { account: string; project: string | null; debit: number; credit: number }[] };
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
-  const user = await requirePermission("books.view"), p = await searchParams, page = pageOf(p), write = can(user, "books.write");
+  const user = await requirePermission("books.view"), p = await searchParams, page = pageOf(p), write = can(user, "books.write"), args = [text(p, "q").replace(/[\\%_]/g, "\\$&")], where = "where ($1::text = '' or concat_ws(' ', e.number, e.description) ilike '%' || $1 || '%')";
   const [rows, count, accounts, projects, currencies, closed, first] = await Promise.all([
-    q<Entry>(`select e.id, e.number, e.entry_date, e.description, e.kind, e.currency, e.file_id, e.created_at, u.name author, (select concat_ws(', ', s.name, c.name, v.name) from approvals w join users s on s.id = w.submitted_by join users c on c.id = w.confirmed_by join users v on v.id = w.validated_by where w.id = e.approval_id) signers, exists (select 1 from journal_entries r where r.reversal_of = e.id) reversed, (select json_agg(json_build_object('account', a.code || ' ' || a.name, 'project', p.name, 'debit', l.debit, 'credit', l.credit) order by l.id) from journal_lines l join accounts a on a.id = l.account_id left join projects p on p.id = l.project_id where l.entry_id = e.id) as lines from journal_entries e join users u on u.id = e.created_by order by e.id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`),
-    one<{ n: number }>("select count(*)::int n from journal_entries"), listAccounts("active"), listProjects("status <> 'closed'"), getCurrencies(),
+    q<Entry>(`select e.id, e.number, e.entry_date, e.description, e.kind, e.currency, e.file_id, e.created_at, u.name author, (select concat_ws(', ', s.name, c.name, v.name) from approvals w join users s on s.id = w.submitted_by join users c on c.id = w.confirmed_by join users v on v.id = w.validated_by where w.id = e.approval_id) signers, exists (select 1 from journal_entries r where r.reversal_of = e.id) reversed, (select json_agg(json_build_object('account', a.code || ' ' || a.name, 'project', p.name, 'debit', l.debit, 'credit', l.credit) order by l.id) from journal_lines l join accounts a on a.id = l.account_id left join projects p on p.id = l.project_id where l.entry_id = e.id) as lines from journal_entries e join users u on u.id = e.created_by ${where} order by e.id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, args),
+    one<{ n: number }>(`select count(*)::int n from journal_entries e ${where}`, args), listAccounts("active"), listProjects("status <> 'closed'"), getCurrencies(),
     q<{ month: string; name: string; closed_at: Date }>("select c.month, u.name, c.closed_at from closed_periods c join users u on u.id = c.closed_by order by month desc"), one<{ d: string | null }>("select min(entry_date) d from journal_entries"),
   ]);
   const months: string[] = [];
@@ -31,6 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         {closed.length > 0 && <ul className="history">{closed.map((c) => <li key={c.month}><strong>{label(c.month)}</strong> <span className="meta">{c.name}, {stamp(c.closed_at)}</span>{can(user, "settings.manage") && <details className="mini"><summary>Rouvrir</summary><ActionForm action={setPeriod.bind(null, c.month, false)} submit="Demander la réouverture" button="btn btn-orange btn-sm"><Field label="Motif" name="reason" required /></ActionForm></details>}</li>)}</ul>}
         {write && <div className="actions">{months.filter((m) => !closed.some((c) => c.month === m)).slice(-6).map((m) => <ActionForm key={m} action={setPeriod.bind(null, m, true)} submit={`Demander la clôture de ${label(m)}`} className="" button="btn btn-outline btn-sm" confirm={`Demander la clôture de ${label(m)} ?`} />)}</div>}
       </Fold>
+      <Filters action="/gestion/journal"><Field label="Rechercher" name="q" type="search" defaultValue={text(p, "q")} placeholder="Numéro, description…" /><button className="btn btn-outline btn-sm">Rechercher</button></Filters>
       {rows.length ? rows.map((e) => (
         <article key={e.id} className="panel entry"><div className="head"><h2>{e.number}</h2><span><Badge status={e.kind === "reversal" ? "rejected" : "submitted"}>{ENTRY_KINDS[e.kind]}</Badge> {e.reversed && <Badge status="cancelled">Annulée</Badge>}</span></div>
           <p>{e.description}</p><p className="meta">{day(e.entry_date)}, saisie par {e.author}{e.signers && `. Signatures : ${e.signers}`}{e.file_id && <>, <a href={`/api/fichiers/${e.file_id}?voir`} target="_blank">pièce</a></>}</p>

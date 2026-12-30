@@ -2,8 +2,10 @@ import "server-only";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Marked } from "marked";
-import { cache } from "react";
+import { cache, use } from "react";
 import { BLOG_CATEGORIES, isBlogCategory, type BlogCategory } from "@/lib/blog-categories";
+import type { ArticleData, ArticleText } from "@/lib/content-types";
+import { liveContents } from "@/lib/live-contents";
 import { SITE_NAME } from "@/lib/site";
 import { normalize } from "@/lib/video";
 
@@ -15,6 +17,8 @@ export const PER_PAGE = 6;
 export type Text = { title: string; subtitle: string; excerpt: string; html: string; minutes: number; seoTitle: string; seoDescription: string };
 export type Article = {
   slug: string;
+  /** Un post est court : pas de sous-titre ni de version anglaise. */
+  post: boolean;
   href: string;
   date: string;
   updated: string;
@@ -32,14 +36,29 @@ export type Article = {
 
 const VIDEO = /^<p>(?:<a href="[^"]*">)?https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})[^<]*(?:<\/a>)?<\/p>$/gm;
 const markdown = new Marked({ gfm: true });
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// Texte écrit dans le tableau de bord : jamais de HTML, de script ni d'image d'un autre site.
+const safe = new Marked({
+  gfm: true,
+  breaks: true,
+  walkTokens(t) { if (t.type === "heading" && t.depth === 1) t.depth = 2; },
+  renderer: {
+    html: ({ text }) => escape(text),
+    link(t) { return /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(t.href) ? false : this.parser.parseInline(t.tokens); },
+    image: ({ href, text }) => (/^\/(?!\/)[\w./-]+$/.test(href) ? `<img src="${href}" alt="${escape(text)}">` : escape(text)),
+  },
+});
+const finish = (html: string) => html
+  .replace(VIDEO, '<div class="embed"><iframe src="https://www.youtube-nocookie.com/embed/$1" title="Vidéo" loading="lazy" allowfullscreen></iframe></div>')
+  .replace(/<blockquote>\s*<p>\[!(VERSET|INFO)\]\s*(?:<br>)?/g, (_, kind) => `<blockquote class="${kind.toLowerCase()}"><p>`)
+  .replace(/<img /g, '<img loading="lazy" ');
+export const renderSafe = (body: string) => finish(safe.parse(body, { async: false }) as string);
+const minutesOf = (html: string) => Math.max(1, Math.round(html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length / 200));
 
 function render(body: string): string {
   // Un texte qui commence par une balise est déjà du HTML : on le garde tel quel.
   if (body.startsWith("<")) return body;
-  return (markdown.parse(body, { async: false }) as string)
-    .replace(VIDEO, '<div class="embed"><iframe src="https://www.youtube-nocookie.com/embed/$1" title="Vidéo" loading="lazy" allowfullscreen></iframe></div>')
-    .replace(/<blockquote>\s*<p>\[!(VERSET|INFO)\]\s*/g, (_, kind) => `<blockquote class="${kind.toLowerCase()}"><p>`)
-    .replace(/<img /g, '<img loading="lazy" ');
+  return finish(markdown.parse(body, { async: false }) as string);
 }
 
 function readFile(file: string) {
@@ -56,9 +75,8 @@ function readFile(file: string) {
     return meta[key];
   };
   const html = render(match[2].trim());
-  const words = html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
   const title = need("title"), excerpt = need("excerpt");
-  const text: Text = { title, excerpt, subtitle: meta.subtitle ?? "", html, minutes: Math.max(1, Math.round(words / 200)), seoTitle: meta.seoTitle || title, seoDescription: meta.seoDescription || excerpt };
+  const text: Text = { title, excerpt, subtitle: meta.subtitle ?? "", html, minutes: minutesOf(html), seoTitle: meta.seoTitle || title, seoDescription: meta.seoDescription || excerpt };
   return { meta, need, text };
 }
 
@@ -73,6 +91,7 @@ function load(slug: string): Article {
   const en = path.join(DIR, slug, "en.md");
   return {
     slug,
+    post: false,
     href: `/blog/${slug}`,
     date,
     updated: meta.updated || date,
@@ -88,21 +107,41 @@ function load(slug: string): Article {
   };
 }
 
-/** Du plus récent au plus ancien. */
-export const getArticles = cache((): Article[] =>
-  readdirSync(DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(path.join(DIR, d.name, "fr.md")))
-    .map((d) => load(d.name))
-    .filter((a) => a.online || PREVIEW)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug)),
+/** Les articles livrés avec le site, brouillons compris. */
+export const fileArticles = cache((): Article[] =>
+  readdirSync(DIR, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(path.join(DIR, d.name, "fr.md"))).map((d) => load(d.name)),
 );
 
-export const getArticle = (slug: string) => getArticles().find((a) => a.slug === slug);
+/** Un contenu du tableau de bord, prêt à afficher. */
+export function toArticle(slug: string, d: ArticleData, { post = false, updated = "", online = true } = {}): Article {
+  const file = fileArticles().find((a) => a.slug === slug), changed = updated || file?.updated || "";
+  const read = (t: ArticleText, own?: Text | null): Text => {
+    const html = t.body === null ? own?.html ?? "" : renderSafe(t.body);
+    return { title: t.title, subtitle: t.subtitle, excerpt: t.excerpt, html, minutes: minutesOf(html), seoTitle: t.seoTitle || t.title, seoDescription: t.seoDescription || t.excerpt };
+  };
+  return { slug, post, href: `/blog/${slug}`, date: d.date, updated: changed > d.date ? changed : d.date, image: d.image, imageAlt: d.imageAlt, author: d.author, categories: d.categories, tags: d.tags, featured: d.featured, online: online && Date.parse(d.date) <= Date.now(), fr: read(d.fr, file?.fr), en: d.en ? read(d.en, file?.en) : null };
+}
 
-export function findArticles({ q, category, page }: { q: string; category?: BlogCategory; page: number }) {
+/** Du plus récent au plus ancien. Un contenu publié dans la gestion remplace le fichier de même adresse ; retiré, il le cache. */
+const merge = (rows: Awaited<ReturnType<typeof liveContents>>) => {
+  const mine = rows.filter((r) => r.kind !== "video"), taken = new Set(mine.map((r) => r.slug));
+  return [
+    ...fileArticles().filter((a) => !taken.has(a.slug) && (a.online || PREVIEW)),
+    ...mine.filter((r) => r.online).map((r) => toArticle(r.slug, r.live as ArticleData, { post: r.kind === "post", updated: r.approved_at?.toISOString().slice(0, 10) })).filter((a) => a.online),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug));
+};
+export const loadArticles = cache(async () => merge(await liveContents()));
+const forFooter = cache(() => loadArticles().catch(() => merge([])));
+/** Pour le pied de page, qui n'attend pas : une panne de la base ne doit jamais bloquer une page. */
+// eslint-disable-next-line react-hooks/rules-of-hooks
+export const getArticles = (): Article[] => use(forFooter());
+
+export const getArticle = async (slug: string) => (await loadArticles()).find((a) => a.slug === slug);
+
+export async function findArticles({ q, category, page }: { q: string; category?: BlogCategory; page: number }) {
   const words = normalize(q).split(/\s+/).filter(Boolean);
   const inTitle = (a: Article) => words.every((w) => normalize(a.fr.title).includes(w));
-  const found = getArticles()
+  const found = (await loadArticles())
     .filter((a) => !category || a.categories.includes(category))
     .filter((a) => {
       if (!words.length) return true;
@@ -113,15 +152,15 @@ export function findArticles({ q, category, page }: { q: string; category?: Blog
   return { total: found.length, pages: Math.max(1, Math.ceil(found.length / PER_PAGE)), items: found.slice((page - 1) * PER_PAGE, page * PER_PAGE) };
 }
 
-export function countCategories() {
-  const articles = getArticles();
+export async function countCategories() {
+  const articles = await loadArticles();
   return Object.entries(BLOG_CATEGORIES)
     .map(([id, label]) => ({ id: id as BlogCategory, label, count: articles.filter((a) => a.categories.some((c) => c === id)).length }))
     .filter((c) => c.count);
 }
 
 /** Mots-clés et catégories communs d'abord, puis les plus récents. */
-export function relatedArticles(article: Article, max = 3) {
+export async function relatedArticles(article: Article, max = 3) {
   const score = (a: Article) => a.tags.filter((t) => article.tags.includes(t)).length * 2 + a.categories.filter((c) => article.categories.includes(c)).length;
-  return getArticles().filter((a) => a.slug !== article.slug && score(a) > 0).sort((a, b) => score(b) - score(a)).slice(0, max);
+  return (await loadArticles()).filter((a) => a.slug !== article.slug && score(a) > 0).sort((a, b) => score(b) - score(a)).slice(0, max);
 }

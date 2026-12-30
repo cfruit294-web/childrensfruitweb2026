@@ -1,10 +1,12 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
+import { cookies } from "next/headers";
+import { after } from "next/server";
 import { audit } from "@/lib/audit";
-import { limit, openSession, sameText, sha256, sign } from "@/lib/auth";
+import { cookieName, isLocal, limit, newToken, openSession, sameText, sha256, sign } from "@/lib/auth";
 import { one, tx, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
-import { mailReady, notifyMember, notifyStaff, sendNow } from "@/lib/notify";
+import { flushMail, mailReady, notifyMember, notifyStaff, sendNow } from "@/lib/notify";
 import { isStaff, type Role, type User } from "@/lib/permissions";
 import { dropTicket, getTicket, seal, setTicket, unseal } from "@/lib/seal";
 import { base32, matchStep, newSecret } from "@/lib/totp";
@@ -21,6 +23,7 @@ export async function enter(id: number, back = ""): Promise<string> {
   if (!u) throw new UserError("Ce compte n'est plus actif.");
   if (u.totp_enabled_at) { await setTicket(TWOFA, { id, mark: mark(u), back }, 10); return "/connexion/verification"; }
   await openSession(u);
+  await noteDevice(u);
   return back || home(u);
 }
 /** Retour après connexion : seulement une page de la Web TV, jamais un autre site. */
@@ -32,7 +35,23 @@ export async function secondStep(code: string): Promise<string> {
   await checkCode(u.id, code);
   await dropTicket(TWOFA);
   await openSession(u);
+  await noteDevice(u);
   return t.back || home(u);
+}
+const DEVICE = "cf_appareil";
+/** Équipe : prévient la personne quand son compte s'ouvre sur un appareil jamais vu. */
+async function noteDevice(u: Pick<Login, "id" | "role">) {
+  if (!isStaff(u)) return;
+  const jar = await cookies(), name = await cookieName(DEVICE), token = jar.get(name)?.value ?? newToken();
+  jar.set(name, token, { httpOnly: true, sameSite: "lax", secure: !(await isLocal()), path: "/", maxAge: 365 * 86400 });
+  await tx(async (run) => {
+    const added = await one("insert into devices (user_id, device_hash) values ($1, $2) on conflict do nothing returning user_id", [u.id, sha256(token)], run);
+    if (!added || !(await one("select 1 from devices where user_id = $1 and device_hash <> $2", [u.id, sha256(token)], run))) return;
+    const who = await one<{ id: number; name: string; email: string }>("select id, name, email from users where id = $1", [u.id], run);
+    await audit(run, who!, "Connexion depuis un nouvel appareil", "user", u.id);
+    await notifyMember(run, who!, { title: "Connexion depuis un nouvel appareil", body: "Si ce n'est pas vous, changez tout de suite votre mot de passe et prévenez l'administrateur.", link: "/espace/profil#securite" });
+  });
+  after(flushMail);
 }
 
 const recoveryHash = (id: number, code: string) => sign(`secours:${id}:${code}`);

@@ -2,7 +2,7 @@ import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/video/icon";
-import { countCategories, getArticles } from "@/lib/articles";
+import { countCategories, loadArticles } from "@/lib/articles";
 import type { BlogCategory } from "@/lib/blog-categories";
 import { formatDate } from "@/lib/site";
 
@@ -16,22 +16,22 @@ export function BlogSearch({ q, category }: { q: string; category?: BlogCategory
   );
 }
 
-export function BlogCategories({ current }: { current?: BlogCategory }) {
-  const total = getArticles().length;
+export async function BlogCategories({ current }: { current?: BlogCategory }) {
+  const total = (await loadArticles()).length;
   return (
     <ul className="blog-cats">
       <li><Link href="/blog" aria-current={current ? undefined : "true"}><span>Tous les articles</span><span className="count">{total}</span></Link></li>
-      {countCategories().map((c) => (
+      {(await countCategories()).map((c) => (
         <li key={c.id}><Link href={`/blog?categorie=${c.id}`} aria-current={c.id === current ? "true" : undefined}><span>{c.label}</span><span className="count">{c.count}</span></Link></li>
       ))}
     </ul>
   );
 }
 
-export function RecentPosts() {
+export async function RecentPosts() {
   return (
     <ul className="blog-recent">
-      {getArticles().slice(0, 5).map((a) => (
+      {(await loadArticles()).slice(0, 5).map((a) => (
         <li key={a.slug}>
           <div className="recent-img"><Image src={a.image} alt="" fill sizes="84px" /></div>
           <div><Link href={a.href}>{a.fr.title}</Link><time dateTime={a.date}>{formatDate(a.date)}</time></div>

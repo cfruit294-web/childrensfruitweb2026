@@ -1,5 +1,5 @@
 import "server-only";
-import { getArticles, type Article } from "@/lib/articles";
+import { loadArticles, type Article } from "@/lib/articles";
 import type { Catalog } from "@/lib/catalog";
 import { getPrograms, type Program } from "@/lib/home";
 import { normalize, type VideoItem } from "@/lib/video";
@@ -44,10 +44,10 @@ export const programsForArticle = (a: Article) => programsFor([a.href], [a.fr.ti
 export const programsForVideo = (v: VideoItem) => programsFor([...v.categories.map((c) => `/webtv/categorie/${c}`), ...(v.series ? ["/webtv/series"] : [])], v.title);
 
 /** Articles du même thème, sinon les plus récents. */
-export function articlesForVideo(v: VideoItem, max = 2): Article[] {
+export async function articlesForVideo(v: VideoItem, max = 2): Promise<Article[]> {
   const themes = themesOf(v.title);
   const score = (a: Article) => articleThemes(a).filter((t) => themes.includes(t)).length;
-  return getArticles().filter((a) => a.online).sort((a, b) => score(b) - score(a)).slice(0, max);
+  return (await loadArticles()).filter((a) => a.online).sort((a, b) => score(b) - score(a)).slice(0, max);
 }
 
 /** Vidéos du même thème, complétées par les plus regardées. */

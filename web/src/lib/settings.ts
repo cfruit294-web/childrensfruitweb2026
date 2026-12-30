@@ -9,6 +9,8 @@ export type Settings = {
   /** documentFrom : montant à partir duquel une pièce est exigée ; null = jamais. */
   expenses: { approval: boolean; documentFrom: number | null };
   access: AccessSetting;
+  /** Nombre de comptes nécessaires pour publier un article, un post ou une vidéo. */
+  publishing: { accounts: 1 | 2 };
   donation: { suggested: Record<string, number[]> };
 };
 

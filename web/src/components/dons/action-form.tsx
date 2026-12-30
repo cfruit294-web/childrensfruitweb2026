@@ -22,9 +22,10 @@ export function ActionForm({ action, submit, children, className = "form", butto
   const [pending, start] = useTransition();
   const key = useRef("");
   const status = useRef<HTMLParagraphElement>(null);
+  const ask = useRef<HTMLDialogElement>(null);
 
   function send(form: HTMLFormElement) {
-    if (pending || (question && !window.confirm(question))) return;
+    if (pending) return;
     const fd = new FormData(form);
     for (const v of fd.values()) {
       if (v instanceof File && v.size > 4 * 1024 * 1024) return setState({ error: "Ce fichier dépasse 4 Mo. Envoyez une capture d'écran ou une photo plus légère." });
@@ -49,10 +50,11 @@ export function ActionForm({ action, submit, children, className = "form", butto
   );
   if (once && state.ok) return message;
   return (
-    <form className={className} onSubmit={(e) => { e.preventDefault(); send(e.currentTarget); }}>
+    <form className={className} onSubmit={(e) => { e.preventDefault(); if (question && ask.current) ask.current.showModal(); else send(e.currentTarget); }}>
       {children}
       {message}
       <button className={button} disabled={pending} aria-busy={pending}>{pending ? "Un instant…" : submit}</button>
+      {question && <dialog ref={ask} className="ask" aria-label="Confirmation"><p>{question}</p><div><button type="button" onClick={() => ask.current?.close()}>Annuler</button><button type="button" className="ask-ok" onClick={(e) => { const form = e.currentTarget.form; ask.current?.close(); if (form) send(form); }}>Confirmer</button></div></dialog>}
     </form>
   );
 }

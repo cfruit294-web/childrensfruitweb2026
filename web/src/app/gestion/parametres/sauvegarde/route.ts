@@ -4,7 +4,7 @@ import { getUser } from "@/lib/auth";
 import { q, tx } from "@/lib/db";
 import { can } from "@/lib/permissions";
 
-const TABLES = ["settings", "currencies", "counters", "donors", "accounts", "projects", "payment_methods", "journal_entries", "journal_lines", "closed_periods", "donations", "donation_proofs", "donation_notes", "receipts", "incomes", "expenses", "reconciliations", "missions", "commitments", "published_reports", "approvals", "comments", "subscribers", "audit_logs"];
+const TABLES = ["settings", "currencies", "counters", "donors", "accounts", "projects", "payment_methods", "journal_entries", "journal_lines", "closed_periods", "fiscal_years", "donations", "donation_proofs", "donation_notes", "receipts", "incomes", "expenses", "reconciliations", "missions", "commitments", "published_reports", "approvals", "comments", "contents", "subscribers", "audit_logs"];
 /** Copie lisible des données, sans mots de passe, sessions, liens secrets ni contenu des fichiers. */
 export async function GET() {
   const user = await getUser();

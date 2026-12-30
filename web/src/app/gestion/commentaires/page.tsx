@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/dons/action-form";
 import { Badge, Field, Select } from "@/components/dons/fields";
+import { Filters } from "@/components/gestion/kit";
 import { DataTable, PER_PAGE, pageOf, Pages, stamp, text, type Search } from "@/components/gestion/ui";
 import { requirePermission } from "@/lib/auth";
 import { one, q } from "@/lib/db";
@@ -18,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const [rows, count] = await Promise.all([q<Row>(`select id, body, video_title, video_href, name, email, hidden_at, created_at, reports ${from} order by (reports > 0 and hidden_at is null) desc, id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, args), one<{ n: number }>(`select count(*)::int n ${from}`, args)]);
   return (
     <><h1>Commentaires des vidéos</h1><p>Un commentaire est publié tout de suite. Masquez ce qui ne convient pas : il disparaît du site, et vous pouvez le remettre. Pour bloquer une personne, désactivez son compte.</p>
-      <form className="g-filters"><Field label="Rechercher" name="q" type="search" defaultValue={text(p, "q")} /><Select label="État" name="etat" empty="Tous" options={Object.entries(STATES)} defaultValue={state} /><button className="btn btn-outline btn-sm">Filtrer</button></form>
+      <Filters action="/gestion/commentaires"><Field label="Rechercher" name="q" type="search" defaultValue={text(p, "q")} /><Select label="État" name="etat" empty="Tous" options={Object.entries(STATES)} defaultValue={state} /><button className="btn btn-outline btn-sm">Filtrer</button></Filters>
       <DataTable label="Commentaires" empty="Aucun commentaire." head={["Commentaire", "Personne", "Vidéo", "État", ""]} rows={rows.map((c) => ({ key: c.id, cells: [
         <span key="b" className="e-text">{c.body}</span>, <>{c.name}<small>{c.email}</small></>, <><Link href={c.video_href}>{c.video_title}</Link><small>{stamp(c.created_at)}</small></>,
         <>{<Badge status={c.hidden_at ? "cancelled" : c.reports ? "rejected" : "verified"}>{c.hidden_at ? "Masqué" : c.reports ? "Signalé" : "Visible"}</Badge>}{c.reports > 0 && <small>{c.reports} signalement{c.reports > 1 ? "s" : ""}</small>}</>,

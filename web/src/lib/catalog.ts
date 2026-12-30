@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 import settings from "@/content/webtv.json";
 import { CATEGORIES, CATEGORY_IDS, isCategory, normalize, slugify, type CategoryId, type SeriesItem, type VideoItem } from "@/lib/video";
+import type { VideoData } from "@/lib/content-types";
+import { liveContents } from "@/lib/live-contents";
 import { getChannel, type Series, type Video } from "@/lib/youtube";
 
 const TRAILER = /\b(spot|bande[- ]annonce|teaser|trailer)\b/i;
@@ -43,7 +45,11 @@ function playlistCategory(title: string): CategoryId | undefined {
 }
 
 export const getCatalog = cache(async () => {
-  const channel = await getChannel();
+  // Les choix de l'équipe, faits dans la gestion, passent avant YouTube et le fichier de réglages.
+  const own = new Map((await liveContents()).filter((r) => r.kind === "video").map((r) => [r.slug, { ...(r.live as VideoData), online: r.online }]));
+  const shown = (id: string) => own.get(id)?.online !== false;
+  const all = await getChannel([...own].filter(([, v]) => v.added && v.online).map(([id]) => id).sort().join(","));
+  const channel = { ...all, videos: all.videos.filter((v) => shown(v.id)), series: all.series.map((s) => ({ ...s, videoIds: s.videoIds.filter(shown) })).filter((s) => s.videoIds.length) };
   const isFeatured = (title: string) => normalize(title).trim() === "a la une";
 
   const categoriesOf = new Map<string, Set<CategoryId>>();
@@ -71,15 +77,16 @@ export const getCatalog = cache(async () => {
   const boilerplate = channel.description.slice(0, 60);
   const toItem = (v: Video): VideoItem => {
     const show = shows.find((s) => s.videoIds.includes(v.id));
-    const title = displayTitle(v.title);
-    const categories = CATEGORY_IDS.filter((c) => categoriesOf.get(v.id)?.has(c));
+    const mine = own.get(v.id);
+    const title = mine?.title || displayTitle(v.title);
+    const categories = CATEGORY_IDS.filter((c) => (mine?.categories.length ? mine.categories.includes(c) : categoriesOf.get(v.id)?.has(c)));
     // La présentation générale de la chaîne, recopiée sous certaines vidéos, ne résume pas la vidéo.
-    const own = boilerplate && v.description.startsWith(boilerplate) ? "" : summarize(v.description);
+    const summary = boilerplate && v.description.startsWith(boilerplate) ? "" : summarize(v.description);
     return {
       id: v.id,
       href: `/webtv/${[slugify(title), v.id].filter(Boolean).join("-")}`,
       title,
-      short: own || (show ? summarize(show.description) : ""),
+      short: mine?.short || summary || (show ? summarize(show.description) : ""),
       label: show ? "Série" : categories.length ? CATEGORIES[categories[0]].one : "Vidéo",
       categories,
       series: show ? { id: show.id, title: show.title, href: show.href } : null,
@@ -118,7 +125,7 @@ export const getCatalog = cache(async () => {
   const chosen = channel.series.find((p) => isFeatured(p.title))?.videoIds ?? settings.featured;
   const live = videos.filter((v) => v.live === "live");
   const selected = pick(chosen);
-  const featured = [...new Set([...live, ...(selected.length ? selected : videos.slice(0, 5))])];
+  const featured = [...new Set([...live, ...videos.filter((v) => own.get(v.id)?.featured), ...(selected.length ? selected : videos.slice(0, 5))])];
 
   return {
     channel,

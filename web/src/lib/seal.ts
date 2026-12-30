@@ -1,7 +1,7 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { cookies, headers } from "next/headers";
-import { keyFor } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { cookieName, isLocal, keyFor } from "@/lib/auth";
 
 /** Chiffré et signé avec AUTH_SECRET. Chaque usage a sa clé : un jeton ne sert jamais à autre chose. */
 export function seal(purpose: string, value: unknown): string {
@@ -17,13 +17,12 @@ export function unseal<T>(purpose: string, text: string): T | null {
   } catch { return null; }
 }
 
-export const isLocal = async () => /^(localhost|127\.0\.0\.1)(:|$)/.test((await headers()).get("host") ?? "");
 /** Étape en cours, gardée quelques minutes dans un cookie illisible. */
 export async function setTicket(name: string, value: object, minutes: number) {
-  (await cookies()).set(name, seal(name, { ...value, exp: Date.now() + minutes * 60_000 }), { httpOnly: true, sameSite: "lax", secure: !(await isLocal()), path: "/", maxAge: minutes * 60 });
+  (await cookies()).set(await cookieName(name), seal(name, { ...value, exp: Date.now() + minutes * 60_000 }), { httpOnly: true, sameSite: "lax", secure: !(await isLocal()), path: "/", maxAge: minutes * 60 });
 }
 export async function getTicket<T>(name: string): Promise<T | null> {
-  const raw = (await cookies()).get(name)?.value, v = raw ? unseal<T & { exp: number }>(name, raw) : null;
+  const raw = (await cookies()).get(await cookieName(name))?.value, v = raw ? unseal<T & { exp: number }>(name, raw) : null;
   return v && v.exp > Date.now() ? v : null;
 }
-export const dropTicket = async (name: string) => { (await cookies()).delete(name); };
+export const dropTicket = async (name: string) => { (await cookies()).set(await cookieName(name), "", { httpOnly: true, sameSite: "lax", secure: !(await isLocal()), path: "/", maxAge: 0 }); };

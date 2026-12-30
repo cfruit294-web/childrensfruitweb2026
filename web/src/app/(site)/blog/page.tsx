@@ -8,7 +8,7 @@ import { BlogPagination } from "@/components/blog/pagination";
 import { BlogSidebar } from "@/components/blog/sidebar";
 import { Explore } from "@/components/explore";
 import { pageMeta } from "@/lib/seo";
-import { findArticles, getArticles } from "@/lib/articles";
+import { findArticles, loadArticles } from "@/lib/articles";
 import { BLOG_CATEGORIES, isBlogCategory } from "@/lib/blog-categories";
 import { plural } from "@/lib/video";
 
@@ -44,9 +44,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
 
 export default async function Page({ searchParams }: { searchParams: Search }) {
   const { q, category, page, href } = await read(searchParams);
-  const { items, total, pages } = findArticles({ q, category, page });
+  const { items, total, pages } = await findArticles({ q, category, page });
   if (page > pages) notFound();
-  const featured = !q && !category && page === 1 ? getArticles().filter((a) => a.featured).slice(0, 2) : [];
+  const featured = !q && !category && page === 1 ? (await loadArticles()).filter((a) => a.featured).slice(0, 2) : [];
   const filtered = Boolean(q || category);
 
   return (

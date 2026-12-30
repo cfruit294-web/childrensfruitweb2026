@@ -1,37 +1,19 @@
-# Environnement virtuel
-venv/
-env/
+# Secrets
 .env
 .env.*
 !.env.example
 
+# Sauvegardes (données personnelles)
+backups/
+*.sqlite3
+*.log
+
 # Vercel
 .vercel/
 
-# Sauvegardes de la base (données personnelles)
-backups/
-
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
-*.pyd
-*.pyc
-
-# Django
-db.sqlite3
-*.log
-staticfiles/
-media/
-*.sqlite3
-
-# IDE
+# Éditeurs et système
 .vscode/
 .idea/
-*.swp
-*.swo
-
-# OS
 .DS_Store
 Thumbs.db
 

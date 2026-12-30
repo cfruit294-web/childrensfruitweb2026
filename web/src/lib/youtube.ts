@@ -116,8 +116,15 @@ function toVideo(v: ApiVideo): Video {
   };
 }
 
-/** Toute la chaîne. En cas de panne de YouTube, Next.js garde la dernière page valide. */
-export const getChannel = cache(async (): Promise<Channel> => {
+/** Une vidéo publique ou « non répertoriée », lue par son identifiant. */
+export async function findVideo(id: string): Promise<Video | null> {
+  const [v] = (await api<ApiVideo>("videos", { id, part: "snippet,contentDetails,statistics,status,liveStreamingDetails" })).items ?? [];
+  return v && v.status.privacyStatus !== "private" ? toVideo(v) : null;
+}
+
+/** Toute la chaîne, et les vidéos ajoutées par l'équipe (identifiants séparés par des virgules). En cas de panne de YouTube, Next.js garde la dernière page valide. */
+export const getChannel = cache(async (added = ""): Promise<Channel> => {
+  const extra = new Set(added.split(",").filter(Boolean));
   const [channel] = (await api<ApiChannel>("channels", { forHandle: HANDLE, part: "snippet,statistics,contentDetails" })).items ?? [];
   if (!channel) throw new Error(`Chaîne ${HANDLE} introuvable`);
 
@@ -125,7 +132,7 @@ export const getChannel = cache(async (): Promise<Channel> => {
     all<ApiItem>("playlistItems", { playlistId: channel.contentDetails.relatedPlaylists.uploads, part: "contentDetails" }),
     all<ApiPlaylist>("playlists", { channelId: channel.id, part: "snippet" }),
   ]);
-  const ids = [...new Set(uploads.map((i) => i.contentDetails.videoId))];
+  const ids = [...new Set(uploads.map((i) => i.contentDetails.videoId)), ...extra].filter((id, i, list) => list.indexOf(id) === i);
   const batches = Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) => ids.slice(i * 50, i * 50 + 50));
 
   const [details, seriesItems] = await Promise.all([
@@ -135,7 +142,7 @@ export const getChannel = cache(async (): Promise<Channel> => {
 
   const videos = details
     .flatMap((d) => d.items ?? [])
-    .filter((v) => v.status.privacyStatus === "public")
+    .filter((v) => v.status.privacyStatus === "public" || (extra.has(v.id) && v.status.privacyStatus === "unlisted"))
     // Un direct annoncé sans date n'a jamais eu lieu : il n'y a rien à regarder.
     .filter((v) => v.snippet.liveBroadcastContent !== "upcoming" || v.liveStreamingDetails?.scheduledStartTime)
     .map(toVideo)

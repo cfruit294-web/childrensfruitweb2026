@@ -13,6 +13,7 @@ export function BlogArticleCard({ article, heading: Heading = "h3", priority, la
       <div className="post-img"><Image src={article.image} alt={article.imageAlt} fill priority={priority} sizes="(max-width: 700px) 100vw, 430px" /></div>
       <p className="post-cats">
         {!article.online && <strong className="post-draft">Non publié</strong>}
+        {article.post && <span className="post-short">Post</span>}
         {article.categories.slice(0, 2).map((c) => <Link key={c} href={`/blog?categorie=${c}`}>{BLOG_CATEGORIES[c]}</Link>)}
       </p>
       <Heading className="post-title"><Link href={en ? `${article.href}/en` : article.href}>{text.title}</Link></Heading>

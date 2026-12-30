@@ -5,13 +5,17 @@ import { audit } from "@/lib/audit";
 import { newToken, trackingPath } from "@/lib/auth";
 import { one, type Q } from "@/lib/db";
 import type { ExpenseStatus } from "@/lib/donation-labels";
+import { cancelDonation, lockDonation, verify } from "@/lib/donations";
 import { UserError } from "@/lib/errors";
 import type { reader } from "@/lib/form";
 import { REPORT_KINDS, type MemberReportKind } from "@/lib/member-reports";
+import { getYear, monthsOf, type Year } from "@/lib/fiscal";
 import { formatMoney } from "@/lib/money";
 import { notifyDonor, notifyMember, notifyStaff } from "@/lib/notify";
 import type { User } from "@/lib/permissions";
 import { getSetting, nextNumber } from "@/lib/settings";
+import { formatDate } from "@/lib/site";
+import { applyImport, plannedImport } from "@/lib/workbook";
 
 // Toutes les opérations qui changent les comptes ou ce que le public et les membres voient de l'argent.
 // Elles ne s'exécutent que par une demande signée trois fois : voir lib/approvals.ts.
@@ -69,7 +73,27 @@ const expenseFacts = async (run: Q, id: unknown): Promise<[string, string][]> =>
   return x ? [["Dépense", x.ref], ["Date", x.expense_date], ["Description", x.description], ["Montant", formatMoney(x.amount, x.currency)], ["Fournisseur", x.supplier], ["Responsable", x.responsible], ["Catégorie", x.category], ["Fonds", x.project], ...(x.notes ? [["Notes", x.notes] as [string, string]] : [])] : [];
 };
 
+// Le don reste verrouillé jusqu'à la fin de la demande : une preuve envoyée au même moment attend, puis est refusée.
+const donationFacts = async (run: Q, id: unknown): Promise<[string, string][]> => {
+  const d = await lockDonation(run, Number(id));
+  return [["Don", d.ref], ["Donateur", d.organization ? `${d.name}, ${d.organization}` : d.name], ["Montant annoncé", formatMoney(d.amount, d.currency)], ["Projet", d.project], ...(d.receipt_number ? [["Montant reçu", formatMoney(d.received_amount!, d.received_currency!)], ["Décharge", d.receipt_number]] as [string, string][] : [])];
+};
+
 const LIST = {
+  donation: { title: "Réception d'un don", facts: (run, args) => donationFacts(run, args[0]), run: async (run, user, args, f, _file, by) => {
+    if (!f.checked("received")) throw new UserError("Confirmez d'abord que l'argent est réellement arrivé.");
+    const currency = f.raw("currency");
+    await verify(run, user, Number(args[0]), {
+      amount: f.amount("amount", currency, "Montant reçu"), currency, date: f.date("date", "Date de réception"), accountId: f.id("account_id", "Compte qui a reçu l'argent"),
+      channel: f.text("channel", "Moyen de paiement", { max: 80, required: true }), txRef: f.text("tx_ref", "Référence de la transaction", { max: 80 }),
+    }, by);
+    return "Don vérifié, écriture enregistrée et décharge numérotée.";
+  } },
+  donation_cancel: { title: "Annulation d'un don vérifié", facts: (run, args) => donationFacts(run, args[0]), run: async (run, user, args, f) => {
+    if ((await lockDonation(run, Number(args[0]))).status !== "verified") throw new UserError("Ce don a déjà changé d'état. Rechargez la page.");
+    await cancelDonation(run, user, Number(args[0]), f.text("reason", "Motif", { max: 500, required: true }));
+    return "Don annulé par une contre-écriture. La décharge n'est plus valable.";
+  } },
   income: { title: "Recette", run: async (run, user, _a, f, file) => {
     const currency = f.raw("currency"), amount = f.amount("amount", currency), date = f.date("date", "Date"), description = f.text("description", "Description", { max: 200, required: true }), txRef = f.text("tx_ref", "Référence", { max: 80 });
     const category = await getAccount(run, f.id("account_id", "Catégorie"), "income"), money = await getAccount(run, f.id("money_account_id", "Compte"), "money", currency), project = await activeProject(run, f.id("project_id", "Fonds"));
@@ -146,11 +170,29 @@ const LIST = {
     if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month) || month > today()) throw new UserError("Mois incorrect.");
     if (close && month.slice(0, 7) === today().slice(0, 7)) throw new UserError("Le mois en cours ne peut pas encore être clôturé.");
     await lockBooks(run);
+    if (!close && (await one("select 1 from fiscal_years where status = 'closed' and $1::date between starts_on and ends_on", [month], run))) throw new UserError("Ce mois est dans un exercice clôturé. Rouvrez d'abord l'exercice.");
     if (close) await run("insert into closed_periods (month, closed_by) values ($1::date, $2) on conflict do nothing", [month, user.id]);
     else await run("delete from closed_periods where month = $1::date", [month]);
     await audit(run, user, close ? "Mois clôturé" : "Mois rouvert", "period", month.slice(0, 7), null, close ? null : { reason: f.text("reason", "Motif", { max: 500, required: true }) });
     return close ? "Mois clôturé." : "Mois rouvert.";
   } },
+  year_close: { title: "Clôture ou réouverture d'un exercice", facts: async (run, args) => { const y = await getYear(Number(args[0]), run); return [["Exercice", y.name], ["Période", `du ${formatDate(y.starts_on)} au ${formatDate(y.ends_on)}`], ["Action", args[1] === true ? "Clôturer" : "Rouvrir"]]; }, run: async (run, user, args, f) => {
+    await lockBooks(run);
+    const y = await getYear(Number(args[0]), run), close = args[1] === true, month = JSON.stringify(monthsOf(y));
+    if ((y.status === "closed") === close) throw new UserError("Cet exercice a déjà changé d'état. Rechargez la page.");
+    if (close && y.ends_on >= today()) throw new UserError(`Cet exercice n'est pas terminé : il peut être clôturé après le ${formatDate(y.ends_on)}.`);
+    const other = await one<Year>(close ? "select name from fiscal_years where status = 'open' and ends_on < $1::date order by starts_on limit 1" : "select name from fiscal_years where status = 'closed' and starts_on > $1::date order by starts_on desc limit 1", [y.starts_on], run);
+    if (other) throw new UserError(close ? `Clôturez d'abord l'exercice « ${other.name} ».` : `Rouvrez d'abord l'exercice « ${other.name} », qui est plus récent.`);
+    if (close) await run("insert into closed_periods (month, closed_by) select m::date, $2 from jsonb_array_elements_text($1::jsonb) m on conflict do nothing", [month, user.id]);
+    await run("update fiscal_years set status = $2, closed_by = $3::bigint, closed_at = case when $3::bigint is not null then now() end where id = $1", [y.id, close ? "closed" : "open", close ? user.id : null]);
+    if (!close) await run("delete from closed_periods where month in (select m::date from jsonb_array_elements_text($1::jsonb) m)", [month]);
+    await audit(run, user, close ? "Exercice clôturé" : "Exercice rouvert", "period", y.name, null, close ? null : { reason: f.text("reason", "Motif", { max: 500, required: true }) });
+    return close ? "Exercice clôturé. Plus aucune écriture ne peut y entrer." : "Exercice rouvert.";
+  } },
+  import: { title: "Import du fichier Excel", facts: async (run, args) => {
+    const p = await plannedImport(run, args), sum = [...new Set(p.entries.map((e) => e.currency))].map((c) => formatMoney(p.entries.filter((e) => e.currency === c && !e.reverses).reduce((s, e) => s + e.lines.reduce((n, l) => n + l.debit, 0), 0), c));
+    return [["Exercice", p.year.name], ["Écritures à ajouter", String(p.added)], ["Écritures à corriger", String(p.corrected)], ["Total des écritures ajoutées et corrigées", sum.join(" et ")]];
+  }, run: (run, user, args) => applyImport(run, user, args) },
   account: { title: "Plan comptable", facts: (run, args) => nameOf(run, "accounts", args[0]), run: async (run, user, args, f) => {
     const id = args[0] === null ? null : Number(args[0]);
     const a = { code: f.text("code", "Code", { max: 12, required: true }), name: f.text("name", "Nom", { max: 100, required: true }), active: f.checked("active") };
@@ -163,7 +205,7 @@ const LIST = {
       await audit(run, user, "Compte modifié", "account", id, before, a);
       return "Compte enregistré.";
     }
-    const type = f.pick("type", "Type", ["money", "asset", "income", "expense", "equity"] as const), isMoney = type === "money", currency = isMoney ? f.raw("currency") : null;
+    const type = f.pick("type", "Type", ["money", "asset", "liability", "income", "expense", "equity"] as const), isMoney = type === "money", currency = isMoney ? f.raw("currency") : null;
     const row = await one<{ id: number }>("insert into accounts (code, name, type, is_money, currency) values ($1, $2, $3, $4, $5) returning id", [a.code, a.name, isMoney ? "asset" : type, isMoney, currency], run);
     await audit(run, user, "Compte créé", "account", row!.id, null, { ...a, type, currency });
     return "Compte enregistré.";

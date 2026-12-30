@@ -3,7 +3,7 @@ export const decimalsOf = (currency: string) => (["XOF", "XAF", "GNF", "JPY", "R
 
 export function formatMoney(minor: number, currency: string): string {
   const d = decimalsOf(currency);
-  const n = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(minor / 10 ** d);
+  const n = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).format((minor || 0) / 10 ** d); // jamais « -0 »
   return `${n} ${currency === "XOF" ? "FCFA" : currency === "EUR" ? "€" : currency}`;
 }
 

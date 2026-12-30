@@ -36,7 +36,7 @@ export async function register(fd: FormData): Promise<State> {
     const f = reader(fd), email = f.email(), name = f.text("name", "Nom complet", { max: 120, required: true }), password = String(fd.get("password") ?? "");
     const kind = f.pick("kind", "Type de compte", ["volunteer", "partner"] as const);
     await limit("inscription", await clientIp(), 5, 60);
-    checkNewPassword(password, String(fd.get("again") ?? ""));
+    checkNewPassword(password, String(fd.get("again") ?? ""), [email, name]);
     const hash = await hashPassword(password);
     const user = await tx(async (run) => {
       const row = await one<{ id: number; role: Role }>("insert into users (email, name, password_hash, phone, country, city, role, about) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (email) do nothing returning id, role", [email, name, hash, f.text("phone", "Téléphone", { max: 30, required: true }), f.text("country", "Pays", { max: 80 }), f.text("city", "Ville", { max: 80 }), kind, f.text("about", "Présentation", { max: 600 })], run);
@@ -139,7 +139,7 @@ export async function acceptInvite(token: string, fd: FormData): Promise<State> 
   return attempt(async () => {
     await limit("invitation", await clientIp(), 20, 60);
     const f = reader(fd), password = String(fd.get("password") ?? "");
-    checkNewPassword(password, String(fd.get("again") ?? ""));
+    checkNewPassword(password, String(fd.get("again") ?? ""), [String(fd.get("name") ?? "")]);
     const hash = await hashPassword(password);
     const user = await tx(async (run) => {
       const i = await one<Invite>("update invites set used_at = now() where token_hash = $1 and used_at is null and expires_at > now() returning *", [sha256(token)], run);
@@ -193,7 +193,7 @@ export async function install(fd: FormData): Promise<State> {
     await limit("installation", await clientIp(), 10, 60);
     const expected = process.env.SETUP_TOKEN ?? "";
     if (expected.length < 16 || !sameText(f.raw("code"), expected)) throw new UserError("Code d'installation incorrect.");
-    checkNewPassword(password, String(fd.get("again") ?? ""));
+    checkNewPassword(password, String(fd.get("again") ?? ""), [email, name]);
     const hash = await hashPassword(password);
     const user = await tx(async (run) => {
       await run("select pg_advisory_xact_lock(20260002)::text");
@@ -215,7 +215,7 @@ export async function changePassword(fd: FormData): Promise<State> {
     if (!(await one("select 1 from users where id = $1 and password_hash is not null", [user.id]))) throw new UserError("Ce compte n'a pas de mot de passe. Créez-en un avec « Mot de passe oublié ».");
     await checkOwner(user, fd);
     const password = String(fd.get("password") ?? "");
-    checkNewPassword(password, String(fd.get("again") ?? ""));
+    checkNewPassword(password, String(fd.get("again") ?? ""), [user.email, user.name]);
     const hash = await hashPassword(password);
     await tx(async (run) => {
       await run("update users set password_hash = $2 where id = $1", [user.id, hash]);

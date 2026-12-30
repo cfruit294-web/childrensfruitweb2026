@@ -37,6 +37,8 @@ Favoris, historique, reprise de lecture et séries suivies sont enregistrés dan
 
 ## Gérer le blog
 
+Le plus simple est le tableau de bord : voir « Articles, posts et vidéos ». Un article géré là-bas passe avant le fichier de même adresse. Les fichiers restent possibles :
+
 Un article = un dossier dans `src/content/blog/`. Le nom du dossier devient l'adresse : `mon-article` donne `/blog/mon-article`.
 Il contient `fr.md`, et si besoin `en.md` (version anglaise : `title` et `excerpt` suffisent dans l'en-tête).
 Tout se fait depuis le site GitHub (« Add file » ou le crayon) : la mise en ligne est automatique une fois le projet relié à Vercel.
@@ -102,6 +104,30 @@ Quatre fichiers dans `src/content/`, à modifier sur GitHub comme les articles. 
 | `/connexion`, `/espace` | Les bénévoles et les partenaires : missions, vidéos, rapports, dons, décharges, profil |
 | `/gestion` | L'équipe : dons, comptes, rapports, réglages |
 
+### Tableau de bord
+
+- `/gestion` : chiffres de la période choisie, graphique, dons récents, activité, projets. Tout vient de la base ; une devise n'est jamais additionnée à une autre. Une intention de don n'est jamais comptée comme reçue.
+- Le menu, la recherche, l'activité et les chiffres dépendent du rôle, et chaque page revérifie le droit sur le serveur. Pour ajouter une page : `MENU` dans `src/app/gestion/layout.tsx`, et `requirePermission` dans la page.
+- Les calculs sont dans `src/lib/stats.ts`, les périodes dans `src/lib/period.ts`, les styles dans `src/app/gestion/admin.css` (thèmes clair et sombre).
+
+### Articles, posts et vidéos
+
+- `/gestion/contenus` : écrire un article ou un post (nouvelle courte), avec photos, vidéos YouTube, date de parution et version anglaise. Les deux articles livrés avec le site s'y modifient aussi.
+- `/gestion/contenus?type=videos` : changer le titre, le résumé ou les catégories d'une vidéo, la mettre à la une, la retirer du site, ou en ajouter une par son lien YouTube. Le fichier vidéo lui-même reste sur YouTube.
+- Deux comptes suffisent : une personne propose, une autre donne son accord. Droit `content.write` : rédacteur, responsable des bénévoles, Président et super administrateur. Le super administrateur peut passer à un seul compte (« Règle de publication »). Les trois signatures ne concernent que la comptabilité.
+- Une modification ne change pas la version en ligne avant l'accord. Retirer est immédiat et réversible.
+- Le HTML est refusé dans les textes. Une photo est réduite, sans ses données de lieu, et n'est publique que si son contenu est en ligne (`/media/…`).
+- Les événements, l'équipe, les programmes et l'accueil restent dans les fichiers de `src/content/`.
+
+### Exercices, bilan et Excel
+
+- `/gestion/exercices` : le responsable comptable ou le super administrateur définit l'exercice (1 à 18 mois entiers). Les rapports s'affichent alors par exercice ; sans exercice défini, ils suivent l'année civile.
+- Pour chaque exercice : bilan, balance annuelle, compte de résultat, grand livre, et un dossier annuel en Excel ou en PDF.
+- « Fichier de travail » : on ajoute ou on corrige des écritures dans Excel, puis on importe le fichier. Il est contrôlé en entier ; une erreur bloque tout et donne la ligne. Rien n'entre dans les comptes avant les trois signatures, puis le bilan et les rapports suivent seuls.
+- Une correction crée une contre-écriture et une nouvelle écriture. Une ligne effacée dans Excel n'efface rien sur le site. Le même fichier importé deux fois ne compte qu'une fois. Dons vérifiés et dépenses payées se corrigent depuis leur fiche.
+- La clôture demande les trois signatures et ferme tous les mois de l'exercice. Le résultat est reporté seul dans le bilan suivant.
+- `/gestion/systeme` dit ce qui est réglé ou à régler, sans afficher de clé.
+
 ### Mise en route
 
 1. Remplir les variables décrites dans `.env.example`. Sur un PC, la base est créée seule dans `.data/`. En ligne, il faut une base PostgreSQL (`DATABASE_URL`).
@@ -121,19 +147,20 @@ Quatre fichiers dans `src/content/`, à modifier sur GitHub comme les articles. 
 
 ### Parcours d'un don
 
-Intention → preuve envoyée → vérification par une personne autorisée → écriture comptable, décharge et message, en une seule opération.
-Une intention n'est jamais comptée comme une recette. Une preuve refusée peut être remplacée. Un don vérifié par erreur s'annule par une contre-écriture : rien n'est effacé.
+Intention → preuve envoyée → vérification par une personne autorisée → trois signatures → écriture comptable, décharge et message, en une seule opération.
+Une intention n'est jamais comptée comme une recette. Une preuve refusée peut être remplacée. Un don vérifié par erreur s'annule, avec trois signatures, par une contre-écriture : rien n'est effacé.
 
 ### Rôles
 
 | Rôle | Droits |
 |---|---|
 | Super administrateur | Valide en dernier les opérations comptables. Tout le reste, dont l'équipe, les réglages et la réouverture d'un mois |
-| Président | Confirme les opérations comptables. Lit les comptes, les rapports et l'historique |
+| Président | Confirme les opérations comptables et les dons. Lit les dons, les comptes, les rapports et l'historique |
 | Responsable comptable | Soumet les opérations comptables. Dons, vérification, paiement des dépenses validées, moyens de paiement |
 | Responsable des dons | Suivi des dons. Vérification seulement si la case est cochée pour cette personne |
 | Comptable | Prépare les opérations comptables et les rapports, sans les coordonnées des donateurs |
-| Responsable des bénévoles | Missions : créer, suivre, valider |
+| Responsable des bénévoles | Missions : créer, suivre, valider. Commentaires, articles, posts et vidéos |
+| Rédacteur | Articles, posts et vidéos du site. Aucun accès aux dons ni aux comptes |
 | Partenaire | Vidéos, missions, rapports publiés et ses propres dons |
 | Bénévole | Vidéos et missions |
 
@@ -141,10 +168,10 @@ Une intention n'est jamais comptée comme une recette. Une preuve refusée peut 
 
 Le comptable prépare → le responsable comptable soumet → le Président confirme → le super administrateur valide. Rien n'entre dans les comptes et rien n'est publié avant la dernière signature (`/gestion/validations`).
 
-- Concerné : recettes, dépenses, soldes d'ouverture, transferts, rapprochements, écritures manuelles, annulations, clôture et réouverture d'un mois, plan comptable, projets et fonds, moyens de paiement affichés, publication des rapports.
-- Trois personnes différentes, chacune avec son rôle. La base refuse une signature dans le désordre, une double signature, et toute écriture sans demande validée (`007_trois_signatures.sql`).
+- Concerné : dons vérifiés et leur annulation, recettes, dépenses, soldes d'ouverture, transferts, rapprochements, écritures manuelles, annulations, clôture et réouverture d'un mois, plan comptable, projets et fonds, moyens de paiement affichés, publication des rapports.
+- Trois personnes différentes, chacune avec son rôle. La base refuse une signature dans le désordre, une double signature, et toute écriture sans demande validée (`007_trois_signatures.sql`, `009_dons_trois_signatures.sql`).
 - Le contenu d'une demande ne change plus. En cas d'erreur, elle est refusée avec un motif, puis refaite.
-- Exception : un don est vérifié avec sa preuve par une personne autorisée, comme avant.
+- Pour un don, la demande part de sa fiche. Pendant les signatures, la preuve et le don ne changent plus. Refuser une preuve ou classer une intention reste immédiat.
 - Il faut donc un compte actif pour chacun des trois rôles, sinon les opérations restent en attente.
 
 ### Bénévoles et partenaires
@@ -161,6 +188,8 @@ Tout le monde les lit. Pour écrire, il faut un compte, avec un e-mail confirmé
 ### Connexion
 
 - Double authentification : chacun l'active dans « Mon profil », avec une application comme Google Authenticator. Huit codes de secours sont donnés une seule fois. Si tout est perdu, un super administrateur peut la retirer dans « Équipe ».
+
+Protections de l'équipe : déconnexion après une heure sans activité (12 heures au plus), message quand le compte s'ouvre sur un nouvel appareil, mots de passe faciles refusés, double authentification proposée sur le tableau de bord. Les pages privées n'exécutent que les scripts du site, reconnus par un code neuf à chaque visite (`src/proxy.ts`).
 
 ### Règles tenues par la base
 

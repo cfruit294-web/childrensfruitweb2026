@@ -20,8 +20,10 @@ export type Donation = {
   status: DonationStatus; status_note: string; received_amount: number | null; received_currency: string | null; received_on: string | null; account_id: number | null; account: string | null; channel: string; tx_ref: string;
   verified_by_name: string | null; verified_at: Date | null; entry_id: number | null; created_at: Date;
   receipt_id: number | null; receipt_number: string | null; receipt_file: string | null; receipt_revoked: Date | null;
+  /** Une demande de vérification attend ses signatures. */ validating: boolean;
 };
-export const DONATION_SQL = `select d.*, p.name project, a.name account, u.name verified_by_name, r.id receipt_id, r.number receipt_number, r.file_id receipt_file, r.revoked_at receipt_revoked
+export const DONATION_SQL = `select d.*, p.name project, a.name account, u.name verified_by_name, r.id receipt_id, r.number receipt_number, r.file_id receipt_file, r.revoked_at receipt_revoked,
+  exists (select 1 from approvals q where q.op = 'donation' and q.args->>0 = d.id::text and q.status in ('prepared','submitted','confirmed')) validating
   from donations d join projects p on p.id = d.project_id left join accounts a on a.id = d.account_id left join users u on u.id = d.verified_by left join receipts r on r.donation_id = d.id`;
 export const getDonation = (field: "id" | "ref", value: number | string, run: Q = q) => one<Donation>(`${DONATION_SQL} where d.${field} = $1`, [value], run);
 export type Proof = { id: number; file_id: string; tx_ref: string; paid_on: string; amount: number; currency: string; channel: string; status: "submitted" | "accepted" | "rejected"; reason: string; reviewer: string | null; created_at: Date };
@@ -30,7 +32,7 @@ export const getProofs = (donationId: number) => q<Proof>("select p.*, u.name re
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const newRef = () => `CF-INT-${today().slice(0, 4)}-${Array.from({ length: 7 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")}`;
 
-async function lock(run: Q, id: number): Promise<Donation> {
+export async function lockDonation(run: Q, id: number): Promise<Donation> {
   if (!(await one("select id from donations where id = $1 for update", [id], run))) throw new UserError("Don introuvable.");
   return (await getDonation("id", id, run))!;
 }
@@ -78,15 +80,18 @@ export async function createIntention(run: Q, f: ReturnType<typeof reader>, by: 
     title: "Votre intention de don est enregistrée", link: trackingPath(ref),
     body: `Référence : ${ref}. Montant annoncé : ${formatMoney(amount, currency)}. ${hasMethod ? "Les moyens de paiement disponibles sont sur votre page de suivi." : "Notre équipe vous contactera avec les moyens de paiement disponibles."}`,
   });
-  await notifyStaff(run, "donations.view", { title: "Nouvelle intention de don", body: `${d.name}, ${formatMoney(amount, currency)}, ${p.name}`, link: `/gestion/dons/${id}`, donationId: id });
+  await notifyStaff(run, "donations.manage", { title: "Nouvelle intention de don", body: `${d.name}, ${formatMoney(amount, currency)}, ${p.name}`, link: `/gestion/dons/${id}`, donationId: id });
   return { ref, id };
 }
 
+/** Ce que les signataires ont lu ne change pas pendant qu'ils signent. */
+const notDuringRequest = (d: Donation) => { if (d.validating) throw new UserError("Ce don attend ses signatures. Retirez d'abord la demande de validation."); };
 const OPEN: DonationStatus[] = ["pending", "info_requested", "proof_submitted", "proof_rejected"];
 
 export async function submitProof(run: Q, donationId: number, f: ReturnType<typeof reader>, file: Upload, by: User | null) {
-  const d = await lock(run, donationId);
+  const d = await lockDonation(run, donationId);
   if (!OPEN.includes(d.status)) throw new UserError("Ce don n'attend plus de preuve.");
+  if (d.validating) throw new UserError("Votre paiement est déjà en cours de validation. Vous n'avez rien d'autre à envoyer.");
   const { n } = (await one<{ n: number }>("select count(*)::int n from donation_proofs where donation_id = $1", [d.id], run))!;
   if (n >= 10) throw new UserError("Le nombre maximal de preuves est atteint. Contactez notre équipe.");
   const currency = f.raw("currency");
@@ -98,13 +103,14 @@ export async function submitProof(run: Q, donationId: number, f: ReturnType<type
   await run("update donations set status = 'proof_submitted', status_note = '' where id = $1", [d.id]);
   await audit(run, by, "Preuve de paiement envoyée", "donation", d.id, { status: d.status }, { status: "proof_submitted", amount, currency, txRef });
   await notifyDonor(run, d, { title: "Nous avons reçu votre preuve de paiement", body: `Référence : ${d.ref}. Notre équipe va vérifier que l'argent est bien arrivé.`, link: trackingPath(d.ref) });
-  await notifyStaff(run, "donations.view", { title: "Preuve de paiement à vérifier", body: `${d.name}, ${formatMoney(amount, currency)} (${d.ref})`, link: `/gestion/dons/${d.id}`, donationId: d.id });
+  await notifyStaff(run, "donations.manage", { title: "Preuve de paiement à vérifier", body: `${d.name}, ${formatMoney(amount, currency)} (${d.ref})`, link: `/gestion/dons/${d.id}`, donationId: d.id });
 }
 
 /** Refus de la preuve ou demande d'informations : rien n'est effacé, le donateur peut renvoyer une preuve. */
 export async function askDonor(run: Q, user: User, id: number, kind: "reject" | "info", reason: string) {
-  const d = await lock(run, id);
+  const d = await lockDonation(run, id);
   if (!OPEN.includes(d.status)) throw new UserError("Ce don est déjà traité.");
+  notDuringRequest(d);
   if (kind === "reject" && d.status !== "proof_submitted") throw new UserError("Il n'y a pas de preuve à refuser.");
   const status: DonationStatus = kind === "reject" ? "proof_rejected" : "info_requested";
   if (kind === "reject") await run("update donation_proofs set status = 'rejected', reason = $2, reviewed_by = $3, reviewed_at = now() where donation_id = $1 and status = 'submitted'", [id, reason, user.id]);
@@ -115,9 +121,10 @@ export async function askDonor(run: Q, user: User, id: number, kind: "reject" | 
 
 export type Verification = { amount: number; currency: string; date: string; accountId: number; channel: string; txRef: string };
 
-/** Vérification, écriture comptable et décharge numérotée : tout, ou rien. */
-export async function verify(run: Q, user: User, id: number, v: Verification): Promise<number> {
-  const d = await lock(run, id);
+/** user : la personne qui a constaté l'argent. by : la dernière signature.
+    Vérification, écriture comptable et décharge numérotée : tout, ou rien. */
+export async function verify(run: Q, user: User, id: number, v: Verification, by: User): Promise<number> {
+  const d = await lockDonation(run, id);
   if (d.status === "verified") throw new UserError(`Ce don est déjà vérifié (décharge ${d.receipt_number}).`);
   if (!OPEN.includes(d.status)) throw new UserError("Ce don est annulé : il ne peut plus être vérifié.");
   const account = await getAccount(run, v.accountId, "money", v.currency);
@@ -143,10 +150,10 @@ export async function verify(run: Q, user: User, id: number, v: Verification): P
   const number = formatReceiptNumber(settings.format, year, n);
   const data = {
     org, ref: d.ref, name: d.name, organization: d.organization, amount: v.amount, currency: v.currency, words: amountInWords(v.amount, v.currency, decimalsOf(v.currency)),
-    receivedOn: v.date, channel: v.channel, txRef: v.txRef, project: d.project, purpose: d.purpose, issuedBy: user.name,
+    receivedOn: v.date, channel: v.channel, txRef: v.txRef, project: d.project, purpose: d.purpose, issuedBy: by.name,
   };
-  const receipt = await one<{ id: number }>("insert into receipts (number, donation_id, data, issued_by) values ($1, $2, $3::jsonb, $4) returning id", [number, id, JSON.stringify(data), user.id], run);
-  await audit(run, user, "Décharge émise", "receipt", receipt!.id, null, { number, ref: d.ref });
+  const receipt = await one<{ id: number }>("insert into receipts (number, donation_id, data, issued_by) values ($1, $2, $3::jsonb, $4) returning id", [number, id, JSON.stringify(data), by.id], run);
+  await audit(run, by, "Décharge émise", "receipt", receipt!.id, null, { number, ref: d.ref });
   await notifyDonor(run, d, { title: "Votre don est confirmé", body: `Nous avons bien reçu ${formatMoney(v.amount, v.currency)}. Merci ! Votre décharge porte le numéro ${number}.`, link: trackingPath(d.ref) });
   return receipt!.id;
 }
@@ -156,8 +163,9 @@ export const formatReceiptNumber = (format: string, year: string, n: number) => 
 
 /** Vérification faite par erreur : contre-écriture, décharge annulée, historique conservé. */
 export async function cancelDonation(run: Q, user: User, id: number, reason: string) {
-  const d = await lock(run, id);
+  const d = await lockDonation(run, id);
   if (d.status === "cancelled") throw new UserError("Ce don est déjà annulé.");
+  notDuringRequest(d);
   if (d.status === "verified") {
     await reverse(run, user, d.entry_id!, reason);
     await run("update receipts set revoked_at = now(), revoked_reason = $2 where donation_id = $1", [id, reason]);

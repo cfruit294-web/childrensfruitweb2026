@@ -25,6 +25,8 @@ export const STEPS: Partial<Record<ApprovalStatus, Step>> = {
   confirmed: { permission: "approvals.validate", next: "done", who: "au super administrateur", verb: "Valider", done: "Opération validée" },
 };
 const LINK = "/gestion/validations";
+/** Le responsable des dons ne voit pas les comptes : il suit sa demande sur la fiche du don. */
+const linkFor = (a: Pick<Approval, "op" | "args">) => (a.op.startsWith("donation") ? `/gestion/dons/${a.args[0]}` : LINK);
 
 /** Prépare une demande. L'opération est essayée puis défaite : une erreur se voit tout de suite, et rien n'entre dans les comptes. */
 export async function propose(run: Q, user: User, op: OpId, args: Args, fd: FormData = new FormData()): Promise<string> {
@@ -84,7 +86,7 @@ export async function sign(run: Q, user: User, id: number, seen: string): Promis
   const result = await OPERATIONS[a.op].run(run, author!, a.args, reader(form(a.fields)), a.file_id, user);
   await run("update approvals set status = 'done', validated_by = $2, validated_at = now(), result = $3 where id = $1", [id, user.id, result]);
   await log({ result });
-  if (author!.id !== user.id) await notifyMember(run, author!, { title: "Opération validée", body: `N° ${id}, ${a.title}. ${result}`, link: LINK });
+  if (author!.id !== user.id) await notifyMember(run, author!, { title: "Opération validée", body: `N° ${id}, ${a.title}. ${result}`, link: linkFor(a) });
   return `Opération validée. ${result}`;
 }
 /** Refus par la personne qui doit signer, ou retrait par l'auteur et le responsable comptable. */
@@ -96,17 +98,17 @@ export async function close(run: Q, user: User, id: number, refuse: boolean, rea
   if (a.op === "expense") await run("update expenses set status = $2, status_note = $3 where id = $1 and status = 'submitted'", [a.args[0], refuse ? "rejected" : "draft", reason]);
   await audit(run, user, refuse ? "Opération refusée" : "Demande retirée", "approval", id, { status: a.status }, { status: refuse ? "refused" : "cancelled", operation: a.title, reason });
   const author = await one<User>("select * from users where id = $1", [a.created_by], run);
-  if (author!.id !== user.id) await notifyMember(run, author!, { title: refuse ? "Opération refusée" : "Demande retirée", body: `N° ${id}, ${a.title}. Motif : ${reason}`, link: LINK });
+  if (author!.id !== user.id) await notifyMember(run, author!, { title: refuse ? "Opération refusée" : "Demande retirée", body: `N° ${id}, ${a.title}. Motif : ${reason}`, link: linkFor(a) });
   return refuse ? "Opération refusée. Rien n'a été enregistré dans les comptes." : "Demande retirée.";
 }
 
 const LABELS: Record<string, string> = {
   date: "Date", description: "Description", amount: "Montant", received: "Montant reçu après change", actual: "Solde réel", currency: "Devise", reason: "Motif", explanation: "Explication", tx_ref: "Référence", notes: "Notes", name: "Nom", code: "Code",
-  account_id: "Compte", money_account_id: "Compte d'argent", from_id: "Départ", to_id: "Arrivée", debit_id: "Compte débité", credit_id: "Compte crédité", project_id: "Fonds", donor_id: "Donateur", adjust: "Ajuster les comptes", agree: "Accord des donateurs ou de la direction",
+  channel: "Moyen de paiement", account_id: "Compte", money_account_id: "Compte d'argent", from_id: "Départ", to_id: "Arrivée", debit_id: "Compte débité", credit_id: "Compte crédité", project_id: "Fonds", donor_id: "Donateur", adjust: "Ajuster les comptes", agree: "Accord des donateurs ou de la direction",
   type: "Type", active: "Actif", recipient: "Bénéficiaire", identifier: "Numéro", instructions: "Instructions", country: "Pays", restricted: "Argent réservé", public: "Visible du public", status: "État", budget: "Budget", budget_currency: "Devise du budget", position: "Position",
 };
 /** Ce que les signataires lisent : des noms et des montants, pas des numéros internes. */
-const TYPES: Record<string, string> = { money: "Compte d'argent", asset: "Actif", liability: "Passif", equity: "Fonds propres", income: "Recette", expense: "Dépense" };
+const TYPES: Record<string, string> = { money: "Compte d'argent", asset: "Actif", liability: "Dette ou emprunt", equity: "Fonds propres", income: "Recette", expense: "Dépense" };
 async function describe(run: Q, op: OpId, f: Record<string, string>): Promise<[string, string][]> {
   const label = async (table: "accounts" | "projects" | "donors", id: string) => (/^\d{1,15}$/.test(id) ? await one<{ name: string; currency: string | null }>(`select name, ${table === "accounts" ? "currency" : "null as currency"} from ${table} where id = $1`, [Number(id)], run) : undefined);
   const out: [string, string][] = [], funds = op === "fund_transfer", source = funds ? undefined : await label("accounts", f.from_id ?? f.account_id ?? ""), target = funds ? undefined : await label("accounts", f.to_id ?? "");
@@ -114,6 +116,7 @@ async function describe(run: Q, op: OpId, f: Record<string, string>): Promise<[s
   for (const [k, text] of Object.entries(LABELS)) {
     const v = f[k]?.trim();
     if (!v) continue;
+    if (k === "received" && op === "donation") { out.push(["Argent constaté sur le compte", "Oui"]); continue; }
     const table = k === "project_id" || (funds && /^(from|to)_id$/.test(k)) ? "projects" : k === "donor_id" ? "donors" : k.endsWith("_id") ? "accounts" : null;
     out.push([text, table ? (await label(table, v))?.name ?? "Introuvable" : ["amount", "received", "actual", "budget"].includes(k) ? money(k, v) : v === "on" ? "Oui" : k === "type" ? TYPES[v] ?? v : /^\d{4}-\d\d-\d\d$/.test(v) ? formatDate(v) : v]);
   }

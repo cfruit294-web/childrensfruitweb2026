@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/money";
 import type { User } from "@/lib/permissions";
 import { nextNumber } from "@/lib/settings";
 
-export type Account = { id: number; code: string; name: string; type: "asset" | "income" | "expense" | "equity"; is_money: boolean; currency: string | null; system_key: string | null; active: boolean };
+export type Account = { id: number; code: string; name: string; type: "asset" | "liability" | "equity" | "income" | "expense"; is_money: boolean; currency: string | null; system_key: string | null; active: boolean };
 type Kind = "donation" | "income" | "expense" | "opening" | "transfer" | "fund_transfer" | "adjustment" | "manual" | "reversal";
 type Line = { account: number; project?: number | null; debit?: number; credit?: number };
 type Entry = { date: string; description: string; kind: Kind; currency: string; key: string; lines: Line[]; fileId?: string | null; reversalOf?: number; /** Accepte un solde négatif (correction d'une réalité constatée). */ force?: boolean };

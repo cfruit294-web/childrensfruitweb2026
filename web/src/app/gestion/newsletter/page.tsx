@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/dons/action-form";
 import { Badge, Field, Select } from "@/components/dons/fields";
+import { Filters } from "@/components/gestion/kit";
 import { DataTable, PER_PAGE, pageOf, Pages, stamp, text, type Search } from "@/components/gestion/ui";
 import { requirePermission } from "@/lib/auth";
 import { one, q } from "@/lib/db";
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       </dl>
       {!mailReady() && <p className="note note-warn">Les e-mails ne sont pas configurés sur le serveur : les adresses sont enregistrées, mais le message de remerciement ne part pas encore. Vous pourrez l&apos;envoyer ici dès que ce sera fait.</p>}
       {mailReady() && c!.waiting > 0 && <div className="note note-warn"><p>{c!.waiting} abonné(s) n&apos;ont pas encore reçu le message de remerciement.</p><ActionForm action={sendWelcomes} submit="Envoyer les remerciements en attente" className="" button="btn btn-outline btn-sm" /></div>}
-      <form className="g-filters"><Field label="Rechercher une adresse" name="q" type="search" defaultValue={text(p, "q")} /><Select label="État" name="etat" empty="Tous" options={[["inscrits", "Inscrits"], ["desinscrits", "Désinscrits"]]} defaultValue={state} /><button className="btn btn-outline btn-sm">Filtrer</button></form>
+      <Filters action="/gestion/newsletter"><Field label="Rechercher une adresse" name="q" type="search" defaultValue={text(p, "q")} /><Select label="État" name="etat" empty="Tous" options={[["inscrits", "Inscrits"], ["desinscrits", "Désinscrits"]]} defaultValue={state} /><button className="btn btn-outline btn-sm">Filtrer</button></Filters>
       <DataTable label="Abonnés à la newsletter" empty="Aucune adresse." head={["Adresse e-mail", "Inscription", "Message de remerciement", "État", ""]} rows={rows.map((s) => ({ key: s.id, cells: [
         s.email, stamp(s.subscribed_at), <>{MAIL[s.email_status ?? ""] ?? "Aucun"}{s.last_error && <small>{s.last_error}</small>}</>,
         <><Badge status={s.unsubscribed_at ? "cancelled" : "verified"}>{s.unsubscribed_at ? "Désinscrit" : "Inscrit"}</Badge>{s.unsubscribed_at && <small>{stamp(s.unsubscribed_at)}</small>}</>,

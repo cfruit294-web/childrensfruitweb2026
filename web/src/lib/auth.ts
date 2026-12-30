@@ -5,10 +5,16 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { hasDb, one, q, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
+import { weakPassword } from "@/lib/password-rules";
 import { can, isStaff, type Permission, type User } from "@/lib/permissions";
 
+/** En ligne, le préfixe __Host- interdit à un autre site ou sous-domaine de poser ce cookie à notre place. */
+export const isLocal = async () => /^(localhost|127\.0\.0\.1)(:|$)/.test((await headers()).get("host") ?? "");
+export const cookieName = async (name: string) => ((await isLocal()) ? name : `__Host-${name}`);
 const COOKIE = "cf_session";
 const HOURS = { staff: 12, partner: 24 * 7 };
+/** Équipe : déconnexion après ce temps sans activité, pour un ordinateur laissé ouvert. */
+const IDLE = 60;
 
 export const sha256 = (s: string | Uint8Array) => createHash("sha256").update(s).digest("hex");
 export const newToken = () => randomBytes(32).toString("base64url");
@@ -27,9 +33,11 @@ export async function checkPassword(password: string, saved?: string | null): Pr
   return timingSafeEqual(await derive(password, salt), key) && stored !== DUMMY;
 }
 
-export function checkNewPassword(password: string, again: string) {
+/** `about` : adresse et nom, trop faciles à deviner. */
+export function checkNewPassword(password: string, again: string, about: string[] = []) {
   if (password.length < 10) throw new UserError("Le mot de passe doit avoir au moins 10 caractères.");
   if (password.length > 200) throw new UserError("Ce mot de passe est trop long.");
+  if (weakPassword(password, about)) throw new UserError("Ce mot de passe est trop facile à deviner. Essayez plutôt trois ou quatre mots sans rapport entre eux.");
   if (password !== again) throw new UserError("Les deux mots de passe sont différents.");
 }
 
@@ -75,24 +83,27 @@ export async function openSession(user: Pick<User, "id" | "role">) {
   await q("delete from sessions where expires_at < now()");
   await q("insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + $3::int * interval '1 hour')", [sha256(token), user.id, hours]);
   await q("update users set last_login_at = now() where id = $1", [user.id]);
-  const host = (await headers()).get("host") ?? "";
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: !/^(localhost|127\.0\.0\.1)(:|$)/.test(host), path: "/", maxAge: hours * 3600 });
+  (await cookies()).set(await cookieName(COOKIE), token, { httpOnly: true, sameSite: "lax", secure: !(await isLocal()), path: "/", maxAge: hours * 3600 });
 }
 export async function closeSession() {
   const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
+  const name = await cookieName(COOKIE), token = jar.get(name)?.value;
   if (token) await q("delete from sessions where token_hash = $1", [sha256(token)]);
-  jar.delete(COOKIE);
+  jar.set(name, "", { httpOnly: true, sameSite: "lax", secure: !(await isLocal()), path: "/", maxAge: 0 });
 }
 export const closeAllSessions = (userId: number, run: Q = q) => run("delete from sessions where user_id = $1", [userId]);
 
 export const getUser = cache(async (): Promise<User | null> => {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const token = (await cookies()).get(await cookieName(COOKIE))?.value;
   if (!token || !hasDb()) return null;
-  return (await one<User>(
-    "select u.id, u.email, u.name, u.role, u.can_verify, u.phone, u.country, u.city, u.approved_at is not null approved, u.email_verified_at is not null verified, u.totp_enabled_at is not null twofa, u.access from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now() and u.active",
-    [sha256(token)],
-  )) ?? null;
+  const row = await one<User & { stale: boolean }>(
+    "select u.id, u.email, u.name, u.role, u.can_verify, u.phone, u.country, u.city, u.approved_at is not null approved, u.email_verified_at is not null verified, u.totp_enabled_at is not null twofa, u.access, s.seen_at < now() - interval '2 minutes' stale from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now() and u.active and (u.role in ('partner','volunteer') or s.seen_at > now() - $2::int * interval '1 minute')",
+    [sha256(token), IDLE],
+  );
+  if (!row) return null;
+  const { stale, ...user } = row;
+  if (stale) await q("update sessions set seen_at = now() where token_hash = $1", [sha256(token)]);
+  return user;
 });
 export async function requireUser(): Promise<User> {
   const user = await getUser();

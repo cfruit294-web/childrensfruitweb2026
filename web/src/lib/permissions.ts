@@ -5,6 +5,7 @@ export const ROLES = {
   donations: "Responsable des dons",
   accountant: "Comptable",
   volunteers: "Responsable des bénévoles",
+  editor: "Rédacteur",
   partner: "Partenaire",
   volunteer: "Bénévole",
 } as const;
@@ -15,15 +16,17 @@ export type Permission =
   | "donations.view" | "donations.manage" | "donations.verify"
   | "books.view" | "books.write" | "expenses.write" | "expenses.approve" | "expenses.pay"
   | "projects.manage" | "methods.manage" | "settings.manage" | "users.manage" | "audit.view" | "missions.manage" | "reports.publish" | "reports.read" | "comments.manage" | "newsletter.manage"
-  | "approvals.submit" | "approvals.confirm" | "approvals.validate";
+  | "years.manage" | "content.write"
+  | "approvals.propose" | "approvals.submit" | "approvals.confirm" | "approvals.validate";
 
 const GRANTS: Record<Role, Permission[] | "all"> = {
   super_admin: "all",
-  finance: ["donations.view", "donations.manage", "donations.verify", "books.view", "books.write", "expenses.write", "expenses.approve", "expenses.pay", "projects.manage", "methods.manage", "audit.view", "reports.publish", "reports.read", "approvals.submit"],
-  president: ["books.view", "audit.view", "reports.read", "approvals.confirm"],
-  donations: ["donations.view", "donations.manage"],
-  accountant: ["books.view", "books.write", "expenses.write", "reports.publish", "reports.read"],
-  volunteers: ["missions.manage", "comments.manage"],
+  finance: ["donations.view", "donations.manage", "donations.verify", "books.view", "books.write", "years.manage", "expenses.write", "expenses.approve", "expenses.pay", "projects.manage", "methods.manage", "audit.view", "reports.publish", "reports.read", "approvals.propose", "approvals.submit"],
+  president: ["donations.view", "books.view", "audit.view", "reports.read", "content.write", "approvals.propose", "approvals.confirm"],
+  donations: ["donations.view", "donations.manage", "approvals.propose"],
+  accountant: ["books.view", "books.write", "expenses.write", "reports.publish", "reports.read", "approvals.propose"],
+  volunteers: ["missions.manage", "comments.manage", "content.write"],
+  editor: ["content.write"],
   partner: [],
   volunteer: [],
 };

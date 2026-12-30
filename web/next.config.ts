@@ -1,22 +1,8 @@
 import type { NextConfig } from "next";
+import { csp } from "./src/lib/csp";
 
-const isDev = process.env.NODE_ENV === "development";
-
-// Le site n'autorise que lui-même, le lecteur YouTube et la carte OpenStreetMap.
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws:" : ""}`,
-  "frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
-].join("; ");
+// Ces pages reçoivent une règle plus stricte, avec un code à usage unique : voir src/proxy.ts.
+const PRIVATE = "gestion|espace|connexion|installation|invitation";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -32,16 +18,18 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: `/((?!(?:${PRIVATE})(?:/|$)).*)`, headers: [{ key: "Content-Security-Policy", value: csp() }] },
       {
         source: "/(.*)",
         headers: [
-          { key: "Content-Security-Policy", value: csp },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           // YouTube refuse les lecteurs intégrés sans référent.
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=(), browsing-topics=()" },
         ],
       },
     ];

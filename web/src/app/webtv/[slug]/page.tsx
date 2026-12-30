@@ -52,7 +52,7 @@ export default async function Page(props: Props) {
     video.series ? { name: video.series.title, href: video.series.href } : { name: "Toutes les vidéos", href: "/webtv/videos" },
     { name: video.title, href: video.href },
   ];
-  const [programs, articles] = [await programsForVideo(video), articlesForVideo(video)];
+  const [programs, articles] = [await programsForVideo(video), await articlesForVideo(video)];
   const data = {
       "@context": "https://schema.org",
       "@type": "VideoObject",

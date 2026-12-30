@@ -35,7 +35,7 @@ export async function SingleArticle({ article, lang }: { article: Article; lang:
   const text = article[lang]!;
   const fr = lang === "fr";
   const url = fr ? article.href : `${article.href}/en`;
-  const related = relatedArticles(article);
+  const related = await relatedArticles(article);
   const programs = await programsForArticle(article);
   const videos = videosForArticle(article, await getCatalog());
   return (
@@ -62,7 +62,7 @@ export async function SingleArticle({ article, lang }: { article: Article; lang:
         </header>
         <div className="container">
           <div className="story-cover"><Image src={article.image} alt={article.imageAlt} fill priority sizes="(max-width: 1000px) 100vw, 960px" /></div>
-          {/* Texte écrit par l'équipe et livré avec le code : aucun contenu de visiteur. */}
+          {/* Fichiers livrés avec le code, ou texte de l'équipe rendu sans HTML (renderSafe) : aucun contenu de visiteur. */}
           <div className="prose" dangerouslySetInnerHTML={{ __html: autolink(text.html, lang) }} />
           <footer className="story-end">
             {article.tags.length > 0 && <ul className="tags" lang="fr" aria-label="Mots-clés">{article.tags.map((t) => <li key={t}><Link href={`/blog?q=${encodeURIComponent(t)}`}>{t}</Link></li>)}</ul>}

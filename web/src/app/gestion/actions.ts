@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getAccount, linkApproval, post } from "@/lib/accounting";
 import { attempt, staff } from "@/lib/action";
@@ -10,9 +11,10 @@ import { audit } from "@/lib/audit";
 import { closeAllSessions, getUser, hashPassword, newToken, sha256 } from "@/lib/auth";
 import { one, tx, type Q } from "@/lib/db";
 import { DONOR_TYPES, type DonorType } from "@/lib/donation-labels";
-import { askDonor, cancelDonation, createIntention, verify } from "@/lib/donations";
+import { askDonor, cancelDonation, createIntention, lockDonation } from "@/lib/donations";
 import { UserError } from "@/lib/errors";
-import { readUpload, saveFile } from "@/lib/files";
+import { readExcel, readUpload, saveFile } from "@/lib/files";
+import { getYear } from "@/lib/fiscal";
 import { reader } from "@/lib/form";
 import { decimalsOf, parseMoney } from "@/lib/money";
 import { flushMail, mailOnly, mailReady, notifyMember, notifyStaff } from "@/lib/notify";
@@ -21,6 +23,7 @@ import { can, isRole, isStaff, type Role, type User } from "@/lib/permissions";
 import { activeProject, lockExpense, needDocument, writeMethod } from "@/lib/operations";
 import { issuePdf, issuePending } from "@/lib/receipts";
 import { getSetting, nextNumber, saveSetting, type Settings } from "@/lib/settings";
+import { planHash, planImport } from "@/lib/workbook";
 
 /** Adresse affichée à l'écran seulement. Les e-mails utilisent SITE_URL. */
 const origin = async () => { const h = await headers(), host = h.get("host") ?? ""; return `${/^(localhost|127\.)/.test(host) ? "http" : "https"}://${host}`; };
@@ -36,22 +39,7 @@ export async function addIntention(fd: FormData) {
   });
 }
 export async function verifyDonation(id: number, fd: FormData) {
-  return staff("donations.verify", async (user) => {
-    const f = reader(fd);
-    if (!f.checked("received")) throw new UserError("Confirmez d'abord que l'argent est réellement arrivé.");
-    const currency = f.raw("currency");
-    const receipt = await tx((run) => verify(run, user, id, {
-      amount: f.amount("amount", currency, "Montant reçu"), currency, date: f.date("date", "Date de réception"), accountId: f.id("account_id", "Compte qui a reçu l'argent"),
-      channel: f.text("channel", "Moyen de paiement", { max: 80, required: true }), txRef: f.text("tx_ref", "Référence de la transaction", { max: 80 }),
-    }));
-    // Le don est acquis : un souci de PDF ou d'e-mail se reprend sans toucher aux comptes.
-    try { await issuePdf(receipt); after(flushMail); return "Don vérifié, écriture enregistrée et décharge créée."; }
-    catch (e) {
-      after(flushMail);
-      if (!(e instanceof UserError)) console.error("PDF de décharge :", e);
-      return `Don vérifié et écriture enregistrée. Le PDF reste à créer : ${e instanceof UserError ? e.message : "réessayez depuis cette page."}`;
-    }
-  });
+  return staff("donations.verify", async (user) => { const r = await tx((run) => propose(run, user, "donation", [id], fd)); after(flushMail); return r; });
 }
 export async function rejectProof(id: number, fd: FormData) {
   return staff("donations.verify", async (user) => { await tx((run) => askDonor(run, user, id, "reject", reasonOf(fd))); after(flushMail); return "Preuve refusée. Le donateur peut en envoyer une autre."; });
@@ -66,8 +54,17 @@ export async function addNote(id: number, fd: FormData) {
     return "Note ajoutée.";
   });
 }
+/** Une simple intention se classe tout de suite. Un don vérifié est dans les comptes : trois signatures. */
 export async function cancelGift(id: number, fd: FormData) {
-  return staff("donations.verify", async (user) => { await tx((run) => cancelDonation(run, user, id, reasonOf(fd))); after(flushMail); return "Don annulé. L'historique est conservé."; });
+  return staff("donations.verify", async (user) => {
+    const r = await tx(async (run) => {
+      if ((await lockDonation(run, id)).status === "verified") return propose(run, user, "donation_cancel", [id], fd);
+      await cancelDonation(run, user, id, reasonOf(fd));
+      return "Don annulé. L'historique est conservé.";
+    });
+    after(flushMail);
+    return r;
+  });
 }
 export async function retryReceipt(id: number) {
   return staff("donations.verify", async () => { await issuePdf(id); after(flushMail); return "Décharge créée."; });
@@ -196,10 +193,20 @@ export async function cancelExpense(id: number, fd: FormData) {
 
 // ─── Les trois signatures ───
 export async function signRequest(id: number, seen: string) {
-  return staff("books.view", async (user) => { const r = await tx((run) => sign(run, user, id, seen)); after(flushMail); return r; });
+  return staff("books.view", async (user) => {
+    let r = await tx((run) => sign(run, user, id, seen));
+    // Le don est acquis : un souci de PDF se reprend depuis sa fiche, sans toucher aux comptes.
+    const receipt = await one<{ id: number }>("select r.id from approvals a join receipts r on r.donation_id::text = a.args->>0 where a.id = $1 and a.op = 'donation' and a.status = 'done' and r.file_id is null", [id]);
+    if (receipt) try { await issuePdf(receipt.id); } catch (e) {
+      if (!(e instanceof UserError)) console.error("PDF de décharge :", e);
+      r += ` Le PDF reste à créer : ${e instanceof UserError ? e.message : "réessayez depuis la fiche du don."}`;
+    }
+    after(flushMail);
+    return r;
+  });
 }
 export async function closeRequest(id: number, refuse: boolean, fd: FormData) {
-  return staff("books.view", async (user) => { const r = await tx((run) => close(run, user, id, refuse === true, reasonOf(fd))); after(flushMail); return r; });
+  return staff("approvals.propose", async (user) => { const r = await tx((run) => close(run, user, id, refuse === true, reasonOf(fd))); after(flushMail); return r; });
 }
 
 // ─── Trésorerie et journal ───
@@ -223,6 +230,45 @@ export async function reverseEntry(id: number, fd: FormData) {
 }
 export async function setPeriod(month: string, close: boolean, fd: FormData) {
   return staff(close ? "books.write" : "settings.manage", async (user) => { const r = await tx((run) => propose(run, user, "period", [month, close], fd)); after(flushMail); return r; });
+}
+
+// ─── Exercices comptables ───
+export async function saveYear(id: number | null, fd: FormData) {
+  return staff("years.manage", async (user) => {
+    const f = reader(fd), y = { name: f.text("name", "Nom", { max: 60, required: true }), starts_on: f.date("starts_on", "Début", true), ends_on: f.date("ends_on", "Fin", true) };
+    const next = new Date(Date.parse(y.ends_on) + 86_400_000).toISOString().slice(0, 10), limit = new Date(`${y.starts_on}T00:00:00Z`);
+    limit.setUTCMonth(limit.getUTCMonth() + 18);
+    if (!y.starts_on.endsWith("-01") || !next.endsWith("-01")) throw new UserError("Un exercice commence le premier jour d'un mois et finit le dernier jour d'un mois.");
+    if (y.ends_on <= y.starts_on || next > limit.toISOString().slice(0, 10)) throw new UserError("Un exercice dure de 1 à 18 mois. D'habitude, il dure 12 mois.");
+    await tx(async (run) => {
+      const before = id === null ? null : await getYear(id, run);
+      if (before?.status === "closed") throw new UserError("Cet exercice est clôturé : il ne se modifie plus.");
+      const clash = await one<{ name: string }>("select name from fiscal_years where id is distinct from $1::bigint and (lower(name) = lower($4) or (starts_on <= $3::date and ends_on >= $2::date)) limit 1", [id, y.starts_on, y.ends_on, y.name], run);
+      if (clash) throw new UserError(`L'exercice « ${clash.name} » a déjà ce nom ou couvre déjà une partie de ces dates.`);
+      const row = id === null ? await one<{ id: number }>("insert into fiscal_years (name, starts_on, ends_on, created_by) values ($1, $2::date, $3::date, $4) returning id", [y.name, y.starts_on, y.ends_on, user.id], run) : await one<{ id: number }>("update fiscal_years set name = $2, starts_on = $3::date, ends_on = $4::date where id = $1 returning id", [id, y.name, y.starts_on, y.ends_on], run);
+      await audit(run, user, id === null ? "Exercice défini" : "Exercice modifié", "period", row!.id, before && { name: before.name, starts_on: before.starts_on, ends_on: before.ends_on }, y);
+    });
+    return "Exercice enregistré.";
+  });
+}
+export async function closeYear(id: number, close: boolean, fd: FormData) {
+  return staff(close ? "books.write" : "settings.manage", async (user) => { const r = await tx((run) => propose(run, user, "year_close", [id, close], fd)); after(flushMail); return r; });
+}
+/** Le fichier est contrôlé en entier, puis gardé avec la demande. Rien n'entre dans les comptes avant la troisième signature. */
+export async function importBook(yearId: number, fd: FormData) {
+  return staff("books.write", async (user) => {
+    const file = await readExcel(fd.get("file"));
+    const r = await tx(async (run) => {
+      const plan = await planImport(run, await getYear(yearId, run), file.data), hash = planHash(plan);
+      if (await one("select 1 from approvals where op = 'import' and args->>2 = $1 and status in ('prepared','submitted','confirmed')", [hash], run)) throw new UserError("Ces changements attendent déjà les signatures. Voyez la page Validations.");
+      const args = [await saveFile(run, "document", file), yearId, hash], form = new FormData();
+      form.set("form_key", reader(fd).key());
+      const ok = await propose(run, user, "import", args, form), a = await one<{ id: number }>("select id from approvals where op = 'import' and args->>0 = $1", [args[0]], run);
+      return { ok: `${plan.added} écriture(s) à ajouter, ${plan.corrected} à corriger. ${ok}`, link: `/gestion/exercices/import/${a!.id}` };
+    });
+    after(flushMail);
+    return r;
+  });
 }
 
 // ─── Équipe et réglages ───
@@ -357,6 +403,14 @@ export async function retryMail() {
     const r = await flushMail();
     return `${r.sent} e-mail(s) envoyé(s), ${r.failed} échec(s).`;
   });
+}
+/** Marque une notification comme lue, puis ouvre la page concernée. */
+export async function openNote(id: number) {
+  const user = await getUser();
+  if (!user) redirect("/connexion");
+  const link = Number.isSafeInteger(id) ? (await tx((run) => run<{ link: string }>("update notifications set read_at = coalesce(read_at, now()) where id = $1 and user_id = $2 and not for_donor returning link", [id, user.id])))[0]?.link : "";
+  revalidatePath("/gestion", "layout");
+  redirect(link && /^\/(?![/\\])/.test(link) ? link : "/gestion/notifications");
 }
 export async function markStaffRead() {
   return attempt(async () => {

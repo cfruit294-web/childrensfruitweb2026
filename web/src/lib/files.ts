@@ -4,7 +4,7 @@ import { one, q, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 
 export const MAX_FILE = 4 * 1024 * 1024;
-type Kind = "proof" | "document" | "signature" | "stamp" | "receipt" | "report";
+type Kind = "proof" | "document" | "signature" | "stamp" | "receipt" | "report" | "media";
 
 /** Le type est lu dans le contenu du fichier : son nom ne prouve rien. */
 function sniff(b: Uint8Array): string | null {
@@ -28,6 +28,15 @@ export async function readUpload(value: FormDataEntryValue | null, { required, i
   if (!mime || (images && mime === "application/pdf")) throw new UserError(images ? "Choisissez une image PNG ou JPG." : "Choisissez une image JPG, PNG ou un fichier PDF.");
   const base = value.name.replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "document";
   return { name: `${base}.${EXT[mime]}`, mime, data };
+}
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+export async function readExcel(value: FormDataEntryValue | null): Promise<Upload> {
+  if (!(value instanceof File) || !value.size) throw new UserError("Choisissez le fichier Excel à importer.");
+  if (value.size > MAX_FILE) throw new UserError("Ce fichier dépasse 4 Mo.");
+  const data = new Uint8Array(await value.arrayBuffer());
+  if (![0x50, 0x4b, 0x03, 0x04].every((x, i) => data[i] === x)) throw new UserError("Choisissez un fichier Excel au format .xlsx.");
+  return { name: `${value.name.replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "import"}.xlsx`, mime: XLSX, data };
 }
 
 export async function saveFile(run: Q, kind: Kind, file: Upload): Promise<string> {

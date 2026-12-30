@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const missing = (["finance", "president", "super_admin"] as Role[]).filter((r) => !signers.some((s) => s.role === r));
   const signed = (r: Row) => r.submitted_by === user.id || r.confirmed_by === user.id, mine = (r: Row) => can(user, STEPS[r.status]!.permission) && !signed(r);
   const card = (r: Row) => {
-    const step = STEPS[r.status], link = r.op === "expense" || r.op === "expense_cancel" ? `/gestion/depenses/${r.args[0]}` : r.op === "report" ? `/espace/rapports/${r.args[0]}` : "";
+    const step = STEPS[r.status], link = r.op === "expense" || r.op === "expense_cancel" ? `/gestion/depenses/${r.args[0]}` : r.op.startsWith("donation") ? `/gestion/dons/${r.args[0]}` : r.op === "import" ? `/gestion/exercices/import/${r.id}` : r.op === "report" ? `/espace/rapports/${r.args[0]}` : "";
     return (
       <article key={r.id} className="panel"><div className="head"><h3>N° {r.id} : {r.title}</h3><Badge status={COLORS[r.status]}>{APPROVAL_STATUSES[r.status]}</Badge></div>
         <Facts rows={[...r.facts, ["Pièce", r.file_id && <a href={`/api/fichiers/${r.file_id}?voir`} target="_blank">Ouvrir la pièce</a>], ["Détail", link && <Link href={link}>Ouvrir</Link>]]} />

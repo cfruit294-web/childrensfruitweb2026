@@ -45,9 +45,6 @@
 .don .num, .don th.num { text-align: right; } .don :is(.num, .money) { white-space: nowrap; font-variant-numeric: tabular-nums; } .don .row-actions a { display: block; }
 .don .e-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; } .don .e-bar nav { display: flex; flex-wrap: wrap; gap: .4rem; } .don .e-bar nav a { padding: .5rem 1rem; border-radius: 999px; text-decoration: none; color: var(--navy); font-weight: 600; } .don .e-bar nav a[aria-current] { background: var(--navy); color: #fff; }
 
-.g-shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 70vh; }
-.g-side { background: #fff; border-right: 1px solid var(--edge); padding: 1.5rem 1rem; font-size: .92rem; } .g-toggle { display: none; } .don .g-side h2 { font-size: .8rem; color: var(--muted); margin: 1.1rem 0 .3rem .75rem; }
-.g-side nav { display: grid; } .g-side nav a { padding: .45rem .75rem; border-radius: 10px; color: var(--navy); text-decoration: none; } .g-side nav a:hover { background: var(--cream); } .g-side nav a[aria-current] { background: var(--navy); color: #fff; } .g-side form { margin-top: 1.25rem; }
 .g-main { padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem; } .g-main h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); } .g-main h2 { font-size: 1.2rem; } .g-main h3 { font-size: 1.05rem; } .g-main > :is(.panel, section, form, details) { margin-bottom: 1.25rem; }
 .don .g-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 1.25rem; margin: 1.25rem 0; align-items: start; }
 .don .g-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: .75rem; align-items: end; margin-bottom: 1.25rem; font-size: .9rem; } .g-filters .btn { justify-self: start; }
@@ -64,10 +61,9 @@
 
 @media (max-width: 900px) {
   .d-hero .container { grid-template-columns: 1fr; gap: 2rem; padding-block: 2.5rem; }
-  .g-shell { grid-template-columns: minmax(0, 1fr); align-content: start; } .g-side { border-right: 0; border-bottom: 1px solid var(--edge); padding: 1rem; } .g-toggle { display: inline-block; } .g-menu:not(.open) { display: none; } .g-side nav { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .g-main { padding-top: 1.25rem; }
   .don .facts div { grid-template-columns: 1fr; gap: 0; }
 }
-@media print { .g-side, .don .btn, .don .g-filters { display: none; } .g-shell { display: block; } }
+@media print { .don .btn, .don .g-filters { display: none; } }
 
 /* Connexion et espace des membres */
 .e-login { display: grid; grid-template-columns: 1fr 1.15fr; min-height: 78vh; }
@@ -83,3 +79,8 @@
 .e-steps { padding-left: 1.3rem; } .e-steps li { margin-bottom: .5rem; } .e-steps .done::marker { content: "✓  "; color: #0b6b35; } .e-steps .now { color: var(--navy); } .e-steps strong { display: block; }
 .e-key { overflow-wrap: anywhere; }
 .e-steps ~ form { margin-top: 1rem; } #securite { margin-top: 1.5rem; scroll-margin-top: 6rem; }
+
+/* Confirmation avant une opération importante */
+.ask { max-width: min(440px, 92vw); border: 0; border-radius: 12px; padding: 1.5rem; background: #fff; color: #24292f; box-shadow: 0 20px 60px rgb(10 18 32 / .35); } .ask::backdrop { background: rgb(10 18 32 / .55); } .ask p { margin: 0 0 1.25rem; font-size: 1rem; font-weight: 400; } .ask div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; }
+.ask button { min-height: 44px; padding: .5rem 1.2rem; border: 2px solid #006837; border-radius: 8px; background: #fff; color: #006837; font: inherit; font-weight: 600; cursor: pointer; } .ask .ask-ok { background: #006837; color: #fff; }
+.adm[data-theme="dark"] .ask { background: #1b2433; color: #e6ebf4; }

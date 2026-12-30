@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { articleMetadata, SingleArticle } from "@/components/blog/single-article";
-import { getArticle, getArticles } from "@/lib/articles";
+import { getArticle, loadArticles } from "@/lib/articles";
 
 export const revalidate = 600; // un article programmé apparaît à sa date
 type Props = { params: Promise<{ slug: string }> };
 
-export const generateStaticParams = () => getArticles().map(({ slug }) => ({ slug }));
+export const generateStaticParams = async () => (await loadArticles()).map(({ slug }) => ({ slug }));
 
 async function load({ params }: Props) {
-  const article = getArticle((await params).slug);
+  const article = await getArticle((await params).slug);
   return article ? article : notFound();
 }
 

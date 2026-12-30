@@ -1,6 +1,6 @@
 import "server-only";
 import type { PDFFont } from "pdf-lib";
-import writeXlsx, { type SheetData } from "write-excel-file/node";
+import writeXlsx from "write-excel-file/node";
 import { decimalsOf, formatMoney, toInput } from "@/lib/money";
 import { GREY, LINE, NAVY, newPdf, wrap } from "@/lib/receipts";
 import type { Column, Table } from "@/lib/reports";
@@ -29,9 +29,13 @@ export function toCsv(title: string, tables: Table[]): Uint8Array {
   return new TextEncoder().encode(`\uFEFF${out.join("\r\n")}\r\n`);
 }
 
-export async function toXlsx(title: string, tables: Table[]): Promise<Uint8Array> {
+export type XCell = { value?: string | number | Date; type?: StringConstructor | NumberConstructor | DateConstructor; format?: string; fontWeight?: "bold"; formula?: string; backgroundColor?: string; wrap?: boolean } | null;
+export type Sheet = { sheet: string; data: XCell[][]; columns: { width: number }[]; stickyRowsCount?: number };
+export const toBook = async (sheets: Sheet[]) => new Uint8Array(await writeXlsx(sheets as unknown as Parameters<typeof writeXlsx>[0]).toBuffer());
+export const toXlsx = (title: string, tables: Table[]) => toBook([toSheet(title, title, tables)]);
+export function toSheet(name: string, title: string, tables: Table[]): Sheet {
   const bold = { fontWeight: "bold" as const };
-  type C = { value?: string | number | Date; type?: StringConstructor | NumberConstructor | DateConstructor; format?: string; fontWeight?: "bold" } | null;
+   type C = XCell;
   const data: C[][] = [[{ value: title, type: String, ...bold }]];
   for (const t of tables) {
     const d = decimalsOf(t.currency);
@@ -46,7 +50,7 @@ export async function toXlsx(title: string, tables: Table[]): Promise<Uint8Array
     })));
   }
   const width = Math.max(1, ...tables.map((t) => t.columns.length));
-  return new Uint8Array(await writeXlsx(data as SheetData, { columns: Array.from({ length: width }, (_, i) => ({ width: i ? 20 : 34 })) }).toBuffer());
+  return { sheet: name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31), data, columns: Array.from({ length: width }, (_, i) => ({ width: i ? 20 : 34 })) };
 }
 
 export async function toPdf(title: string, subtitle: string, tables: Table[]): Promise<Uint8Array> {

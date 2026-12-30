@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatDate } from "@/lib/site";
 
 /** Tableau de gestion : défile seul sur petit écran, sans élargir la page. */
-export const DataTable = ({ label, head, rows, empty }: { label: string; head: string[]; rows: { key: string | number; cells: React.ReactNode[] }[]; empty: string }) =>
+export const DataTable = ({ label, head, rows, empty }: { label: string; head: React.ReactNode[]; rows: { key: string | number; cells: React.ReactNode[] }[]; empty: string }) =>
   rows.length ? (
     <div className="table" role="region" aria-label={label} tabIndex={0}><table>
       <thead><tr>{head.map((h, i) => <th key={i} scope="col">{h || <span className="sr">Actions</span>}</th>)}</tr></thead>

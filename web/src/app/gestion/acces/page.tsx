@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ActionForm } from "@/components/dons/action-form";
 import { Badge, Check, Field, Select } from "@/components/dons/fields";
 import { StayOpen } from "@/components/gestion/stay-open";
+import { Filters } from "@/components/gestion/kit";
 import { day, Facts, PER_PAGE, pageOf, Pages, text, type Search } from "@/components/gestion/ui";
 import { ACCESS, ACCESS_KEYS, MEMBER_ROLES, memberAccess, type MemberRole } from "@/lib/access-rules";
 import { requirePermission } from "@/lib/auth";
@@ -16,8 +17,8 @@ const COLUMNS: [MemberRole | "pending", string][] = [...GROUPS, ["pending", "Ava
 type Row = User & { active: boolean; about: string; created_at: Date };
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   await requirePermission("users.manage");
-  const p = await searchParams, page = pageOf(p), args = [text(p, "q").replace(/[\\%_]/g, "\\$&")];
-  const where = "where role in ('partner','volunteer') and ($1::text = '' or concat_ws(' ', name, email, phone) ilike '%' || $1 || '%')";
+  const p = await searchParams, page = pageOf(p), state = text(p, "etat"), args = [text(p, "q").replace(/[\\%_]/g, "\\$&"), state];
+  const where = "where role in ('partner','volunteer') and ($1::text = '' or concat_ws(' ', name, email, phone) ilike '%' || $1 || '%') and ($2::text not in ('a-valider','valides') or active and (approved_at is null) = ($2 = 'a-valider'))";
   const [setting, rows, count] = await Promise.all([
     getSetting("access"), q<Row>(`select id, name, email, phone, city, country, role, can_verify, active, approved_at is not null approved, email_verified_at is not null verified, access, about, created_at from users ${where} order by (approved_at is null and active) desc, id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, args), one<{ n: number }>(`select count(*)::int n from users ${where}`, args),
   ]);
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <tbody>{ACCESS_KEYS.map((k) => <tr key={k}><td>{ACCESS[k]}</td>{COLUMNS.map(([r, label]) => <td key={r}><Check name={`${r}_${k}`} defaultChecked={setting[r][k]} label={<span className="sr">{ACCESS[k]} pour : {label}</span>} /></td>)}</tr>)}</tbody>
         </table></div></ActionForm></section>
       <h2>Les membres</h2>
-      <form className="g-filters"><Field label="Rechercher" name="q" type="search" defaultValue={text(p, "q")} /><button className="btn btn-outline btn-sm">Rechercher</button></form>
+      <Filters action="/gestion/acces"><Field label="Rechercher" name="q" type="search" defaultValue={text(p, "q")} /><Select label="État" name="etat" empty="Tous" options={[["a-valider", "À valider"], ["valides", "Validés"]]} defaultValue={state} /><button className="btn btn-outline btn-sm">Rechercher</button></Filters>
       {!rows.length && <p className="panel meta">Aucun membre.</p>}
       {rows.map((u) => {
         const access = memberAccess(u, setting), sees = ACCESS_KEYS.filter((k) => access[k]).map((k) => ACCESS[k]).join(", ");

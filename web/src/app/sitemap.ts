@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { countCategories, getArticles } from "@/lib/articles";
+import { countCategories, loadArticles } from "@/lib/articles";
 import { getCatalog } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/site";
 import { CATEGORY_IDS } from "@/lib/video";
@@ -16,11 +16,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "", "/webtv", "/webtv/decouvrir", "/webtv/videos", "/webtv/series", "/live", "/blog", "/don", "/decharge", "/partenariat", "/a-propos", "/programmes", "/evenements", "/confidentialite", "/conditions",
     ...CATEGORY_IDS.filter((c) => inCategory(c).length).map((c) => `/webtv/categorie/${c}`),
     ...series.map((s) => s.href),
-    ...countCategories().map((c) => `/blog?categorie=${c.id}`),
+    ...(await countCategories()).map((c) => `/blog?categorie=${c.id}`),
   ];
   return [
     ...paths.map((p) => ({ url: SITE_URL + p })),
-    ...getArticles().filter((a) => a.online).flatMap((a) => [a.href, ...(a.en ? [`${a.href}/en`] : [])].map((p) => ({ url: SITE_URL + p, lastModified: a.updated, images: [SITE_URL + a.image] }))),
+    ...(await loadArticles()).filter((a) => a.online).flatMap((a) => [a.href, ...(a.en ? [`${a.href}/en`] : [])].map((p) => ({ url: SITE_URL + p, lastModified: a.updated, images: [SITE_URL + a.image] }))),
     ...videos.map((v) => ({
       url: SITE_URL + v.href,
       lastModified: v.publishedAt,

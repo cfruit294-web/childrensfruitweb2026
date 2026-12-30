@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { BlogArticleCard } from "@/components/blog/article-card";
 import { SectionTitle } from "@/components/home/section-title";
-import { getArticles } from "@/lib/articles";
+import { loadArticles } from "@/lib/articles";
 
-export function LatestBlogPosts() {
-  const articles = getArticles().slice(0, 3);
+export async function LatestBlogPosts() {
+  const articles = (await loadArticles()).slice(0, 3);
   if (!articles.length) return null;
   return (
     <section className="section tint">

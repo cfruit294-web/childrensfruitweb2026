@@ -15,9 +15,9 @@ const insert = (run: Q, n: Note, userId: number | null, email: string, forDonor:
   ]);
 
 /** Toujours dans la transaction de l'opération ; l'e-mail part ensuite, par flushMail(). */
-export async function notifyStaff(run: Q, permission: Permission, note: Note) {
+export async function notifyStaff(run: Q, permission: Permission, note: Note, except?: number) {
   const staff = await run<{ id: number; email: string; role: Role; can_verify: boolean }>("select id, email, role, can_verify from users where active and role not in ('partner','volunteer')");
-  for (const u of staff.filter((u) => can(u, permission))) await insert(run, note, u.id, u.email, false);
+  for (const u of staff.filter((u) => u.id !== except && can(u, permission))) await insert(run, note, u.id, u.email, false);
 }
 export const notifyDonor = (run: Q, d: { id: number; user_id: number | null; email: string }, note: Omit<Note, "donationId">) => insert(run, { ...note, donationId: d.id }, d.user_id, d.email, true);
 /** Message personnel à un membre : missions, compte, rapports. */

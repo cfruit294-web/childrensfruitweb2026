@@ -1,9 +1,11 @@
 import "server-only";
 import { today } from "@/lib/accounting";
 import { q } from "@/lib/db";
+import { currentYear, type Year } from "@/lib/fiscal";
 import { DONOR_TYPES, ENTRY_KINDS } from "@/lib/donation-labels";
 
 export const REPORTS = {
+  bilan: "Bilan",
   resultat: "Compte de résultat",
   tresorerie: "Flux de trésorerie",
   dons: "Rapport des dons",
@@ -11,22 +13,32 @@ export const REPORTS = {
   partenaires: "Contributions des partenaires",
   journal: "Journal général",
   "grand-livre": "Grand livre",
-  balance: "Balance des comptes",
+  balance: "Balance annuelle",
 } as const;
 export type ReportKind = keyof typeof REPORTS;
 export const isReport = (s: string): s is ReportKind => Object.hasOwn(REPORTS, s);
 
-export type Filters = { from: string; to: string; project: number | null; account: number | null; currency: string };
+export type Filters = { from: string; to: string; project: number | null; account: number | null; currency: string; /** Exercice choisi, sinon dates libres. */ year?: Year | null; before?: { from: string; to: string } | null };
 type Cell = string | number | null;
 export type Column = { label: string; kind?: "money" | "date" | "int" };
 /** Un tableau = une seule devise. Des devises différentes ne sont jamais additionnées. */
 export type Table = { title: string; currency: string; columns: Column[]; rows: Cell[][]; total?: Cell[] };
 
 const isDate = (s?: string) => Boolean(s && /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)));
-export function readFilters(p: Record<string, string | string[] | undefined>): Filters {
+const dayBefore = (d: string) => new Date(Date.parse(d) - 86_400_000).toISOString().slice(0, 10);
+/** Un exercice, et celui d'avant pour comparer. */
+export function yearFilters(year: Year, years: Year[]): Filters {
+  const to = dayBefore(year.starts_on), last = years.find((y) => y.ends_on === to);
+  return { from: year.starts_on, to: year.ends_on, project: null, account: null, currency: "", year, before: { from: last?.starts_on ?? `${Number(year.starts_on.slice(0, 4)) - 1}${year.starts_on.slice(4)}`, to } };
+}
+/** Par défaut, l'exercice en cours. Des dates sans exercice restent des dates libres. */
+export function readFilters(p: Record<string, string | string[] | undefined>, years: Year[]): Filters {
   const get = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
   const id = (k: string) => (/^\d{1,15}$/.test(get(k)) ? Number(get(k)) : null);
-  return { from: isDate(get("du")) ? get("du") : `${today().slice(0, 4)}-01-01`, to: isDate(get("au")) ? get("au") : today(), project: id("projet"), account: id("compte"), currency: /^[A-Z]{3}$/.test(get("devise")) ? get("devise") : "" };
+  const more = { project: id("projet"), account: id("compte"), currency: /^[A-Z]{3}$/.test(get("devise")) ? get("devise") : "" };
+  const chosen = years.find((y) => String(y.id) === get("exercice"));
+  if (chosen || (get("exercice") !== "libre" && !isDate(get("du")) && !isDate(get("au")))) return { ...yearFilters(chosen ?? currentYear(years), years), ...more };
+  return { from: isDate(get("du")) ? get("du") : currentYear(years).starts_on, to: isDate(get("au")) ? get("au") : today(), ...more };
 }
 
 const money = (label: string): Column => ({ label, kind: "money" });
@@ -51,7 +63,37 @@ type Named = { currency: string; name: string; n: number; amount: number };
 const NAMED = [{ label: "" }, { label: "Nombre", kind: "int" as const }, money("Montant")];
 const named = (title: string, first: string, rows: Named[]) => split(rows, title, [{ label: first }, ...NAMED.slice(1)], (r) => [r.name, r.n, r.amount]);
 
+const frDate = (d: string) => d.split("-").reverse().join("/");
+/** Actif = passif + fonds propres, à la fin et au début de l'exercice. Les résultats passés sont cumulés dans les fonds propres. */
+async function balanceSheet(f: Filters): Promise<Table[]> {
+  const rows = await q<{ currency: string; type: string; name: string; opening: number; closing: number; year: number }>(
+    `select e.currency, a.type, case when a.type in ('income','expense') then '' else a.code || ' ' || a.name end as name, sum(case when e.entry_date < $1::date then l.debit - l.credit else 0 end)::bigint opening, sum(l.debit - l.credit)::bigint closing, sum(case when e.entry_date >= $1::date then l.debit - l.credit else 0 end)::bigint as year
+     ${LINES} where e.entry_date <= $2::date and ($3::text = '' or e.currency = $3) group by 1, 2, 3 order by 3`, [f.from, f.to, f.currency]);
+  const currencies = [...new Set(rows.map((r) => r.currency))].sort((a, b) => Number(b === "XOF") - Number(a === "XOF") || a.localeCompare(b));
+  return currencies.flatMap((currency) => {
+    const of = (...types: string[]) => rows.filter((r) => r.currency === currency && types.includes(r.type)), sum = (list: Cell[][], i: number) => list.reduce((s, r) => s + Number(r[i]), 0);
+    const columns: Column[] = [{ label: "Compte" }, money(`Au ${frDate(f.to)}`), money(`Au ${frDate(dayBefore(f.from))}`)];
+    const assets = of("asset").map((r): Cell[] => [r.name, r.closing, r.opening]);
+    const result = -of("income", "expense").reduce((s, r) => s + r.year, 0), past = -of("income", "expense").reduce((s, r) => s + r.opening, 0);
+    const equity: Cell[][] = [...of("equity", "liability").map((r): Cell[] => [r.name, -r.closing, -r.opening]), ["Résultats des exercices précédents", past, past], [result < 0 ? "Résultat de l'exercice : déficit" : "Résultat de l'exercice : excédent", result, 0]];
+    const seen = (list: Cell[][]) => list.filter((r) => r[1] || r[2]);
+    return [{ title: "Actif : ce que l'organisation possède", currency, columns, rows: seen(assets), total: ["Total de l'actif", sum(assets, 1), sum(assets, 2)] }, { title: "Passif et fonds propres : d'où vient cet argent", currency, columns, rows: seen(equity), total: ["Total du passif et des fonds propres", sum(equity, 1), sum(equity, 2)] }];
+  });
+}
 export async function buildReport(kind: ReportKind, f: Filters): Promise<Table[]> {
+  if (kind === "bilan") return balanceSheet(f);
+  if (kind === "resultat" && f.before) {
+    const rows = await q<{ currency: string; type: string; name: string; now: number; old: number }>(
+      `select e.currency, a.type, a.code || ' ' || a.name as name, sum(case when e.entry_date >= $1::date then (case when a.type = 'income' then l.credit - l.debit else l.debit - l.credit end) else 0 end)::bigint as now, sum(case when e.entry_date <= $7::date then (case when a.type = 'income' then l.credit - l.debit else l.debit - l.credit end) else 0 end)::bigint as old
+       ${LINES} where a.type in ('income','expense') and e.entry_date between $6::date and $2::date and ${SCOPE} group by 1, 2, 3 order by 3`, [...where(f), f.before.from, f.before.to]);
+    const list = [...new Set(rows.map((r) => r.currency))].sort((a, b) => Number(b === "XOF") - Number(a === "XOF") || a.localeCompare(b));
+    return list.flatMap((currency) => {
+      const of = (type: string) => rows.filter((r) => r.currency === currency && r.type === type), sum = (type: string, k: "now" | "old") => of(type).reduce((s, r) => s + r[k], 0);
+      const columns: Column[] = [{ label: "Compte" }, money("Cet exercice"), money("Exercice précédent")], part = (title: string, type: string): Table => ({ title, currency, columns, rows: of(type).map((r) => [r.name, r.now, r.old]), total: ["Total", sum(type, "now"), sum(type, "old")] });
+      const now = sum("income", "now") - sum("expense", "now"), old = sum("income", "old") - sum("expense", "old");
+      return [part("Recettes", "income"), part("Dépenses", "expense"), { title: "Résultat net", currency, columns: [{ label: "" }, ...columns.slice(1)], rows: [[now < 0 ? "Déficit" : "Excédent", now, old]] }];
+    });
+  }
   if (kind === "resultat") {
     const rows = await q<{ currency: string; type: string; name: string; amount: number }>(
       `select e.currency, a.type, a.code || ' ' || a.name as name, sum(case when a.type = 'income' then l.credit - l.debit else l.debit - l.credit end)::bigint amount ${LINES} where a.type in ('income','expense') and ${RANGE} and ${SCOPE} group by 1, 2, 3 order by 3`, where(f));
@@ -98,8 +140,13 @@ export async function buildReport(kind: ReportKind, f: Filters): Promise<Table[]
     return [...named("Par catégorie", "Catégorie", categories), ...named("Par projet", "Projet", projects), ...named("Par mois", "Mois", months), ...named("Par fournisseur", "Fournisseur", suppliers)];
   }
   if (kind === "balance") {
-    const rows = await q<{ currency: string; name: string; debit: number; credit: number; balance: number }>(`select e.currency, a.code || ' ' || a.name as name, sum(l.debit)::bigint debit, sum(l.credit)::bigint credit, sum(l.debit - l.credit)::bigint balance ${LINES} where ${RANGE} and ${SCOPE} group by 1, 2 order by 2`, where(f));
-    return split(rows, "Balance", [{ label: "Compte" }, money("Débit"), money("Crédit"), money("Solde (débit − crédit)")], (r) => [r.name, r.debit, r.credit, r.balance]);
+    // Une recette ou une dépense repart de zéro à chaque exercice : son passé est regroupé sur une seule ligne.
+    const rows = await q<{ currency: string; name: string; opening: number; debit: number; credit: number }>(
+      `select e.currency, case when a.type in ('income','expense') and e.entry_date < $1::date then 'Résultats des exercices précédents' else a.code || ' ' || a.name end as name,
+        sum(case when e.entry_date < $1::date then l.debit - l.credit else 0 end)::bigint opening, sum(case when e.entry_date >= $1::date then l.debit else 0 end)::bigint debit, sum(case when e.entry_date >= $1::date then l.credit else 0 end)::bigint credit
+       ${LINES} where e.entry_date <= $2::date and ${SCOPE} group by 1, 2 order by 2`, where(f));
+    const up = (n: number) => Math.max(0, n);
+    return split(rows, "Mouvements et soldes", [{ label: "Compte" }, money("Ouverture débit"), money("Ouverture crédit"), money("Mouvements débit"), money("Mouvements crédit"), money("Solde débit"), money("Solde crédit")], (r) => { const end = r.opening + r.debit - r.credit; return [r.name, up(r.opening), up(-r.opening), r.debit, r.credit, up(end), up(-end)]; });
   }
   type L = { currency: string; entry_date: string; number: string; kind: keyof typeof ENTRY_KINDS; description: string; account: string; account_id: number; project: string | null; debit: number; credit: number; opening: number };
   const cols = "e.currency, e.entry_date, e.number, e.kind, e.description, a.code || ' ' || a.name as account, l.account_id, p.name project, l.debit, l.credit";
