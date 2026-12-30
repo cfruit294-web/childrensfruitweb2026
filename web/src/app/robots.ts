@@ -2,5 +2,6 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: "*", allow: "/" }, sitemap: `${SITE_URL}/sitemap.xml` };
+  // /connexion reste lisible : la page demande elle-même à ne pas être affichée dans les résultats.
+  return { rules: { userAgent: "*", allow: "/", disallow: ["/gestion", "/espace", "/don/suivi/", "/invitation/", "/installation", "/connexion?retour=", "/api/"] }, sitemap: `${SITE_URL}/sitemap.xml` };
 }

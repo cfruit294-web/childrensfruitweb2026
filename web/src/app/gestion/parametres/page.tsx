@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { ActionForm } from "@/components/dons/action-form";
+import { Badge, Check, Field } from "@/components/dons/fields";
+import { DataTable } from "@/components/gestion/ui";
+import { requirePermission } from "@/lib/auth";
+import { mailReady } from "@/lib/notify";
+import { toInput } from "@/lib/money";
+import { getCurrencies, getSetting } from "@/lib/settings";
+import { saveCurrency, saveExpenseSettings, saveOrg, savePublicSettings, saveReceiptSettings } from "../actions";
+
+export const metadata: Metadata = { title: "Paramètres" };
+const Current = ({ id, name }: { id: string; name: string }) => (id ? <small><a href={`/api/fichiers/${id}?voir`} target="_blank">Voir {name}</a>. Un nouveau fichier la remplacera pour les prochaines décharges.</small> : <small>Aucun fichier. PNG ou JPG.</small>);
+export default async function Page() {
+  await requirePermission("settings.manage");
+  const [org, receipt, indicators, expenses, { suggested }, currencies] = await Promise.all([getSetting("org"), getSetting("receipt"), getSetting("indicators"), getSetting("expenses"), getSetting("donation"), getCurrencies(false)]);
+  return (
+    <><h1>Paramètres</h1>
+      <section className="panel"><h2>Organisation</h2><p className="meta">Ces informations sont écrites sur les décharges.</p><ActionForm action={saveOrg} submit="Enregistrer"><div className="two"><Field label="Nom officiel" name="name" required defaultValue={org.name} /><Field label="Adresse" name="address" defaultValue={org.address} /><Field label="Téléphone" name="phone" defaultValue={org.phone} /><Field label="E-mail officiel" name="email" type="email" defaultValue={org.email} /></div></ActionForm></section>
+      <section className="panel"><h2>Décharges de don</h2>{(!receipt.signatory || !receipt.signature || !receipt.stamp) && <p className="note note-warn">Il manque le nom du signataire, la signature ou le cachet. Les dons peuvent être vérifiés, mais aucun PDF ne sera créé avant que tout soit rempli.</p>}
+        <ActionForm action={saveReceiptSettings} submit="Enregistrer"><div className="two"><Field label="Format du numéro" name="format" required defaultValue={receipt.format} hint="{AAAA} = année, {000000} = compteur. Les anciens numéros ne changent pas." /><Field label="Nom du signataire" name="signatory" defaultValue={receipt.signatory} /><Field label="Fonction" name="title" defaultValue={receipt.title} />
+          <label>Signature officielle<input type="file" name="signature" accept="image/png,image/jpeg" /><Current id={receipt.signature} name="la signature" /></label><label>Cachet officiel<input type="file" name="stamp" accept="image/png,image/jpeg" /><Current id={receipt.stamp} name="l'image du cachet" /></label></div></ActionForm></section>
+      <section className="panel"><h2>Page de don</h2><p className="meta">Les chiffres publics viennent seulement des dons vérifiés et des dépenses payées.</p><ActionForm action={savePublicSettings} submit="Enregistrer"><fieldset><legend>Chiffres à montrer au public</legend><Check name="total" defaultChecked={indicators.total} label="Total des dons vérifiés" /><Check name="donors" defaultChecked={indicators.donors} label="Nombre de donateurs" /><Check name="projects" defaultChecked={indicators.projects} label="Nombre de projets soutenus" /><Check name="allocated" defaultChecked={indicators.allocated} label="Argent dépensé pour les projets" /></fieldset>
+        <fieldset><legend>Montants proposés</legend><div className="two">{currencies.filter((c) => c.active).map((c) => <Field key={c.code} label={`En ${c.name}`} name={`s_${c.code}`} defaultValue={(suggested[c.code] ?? []).map((v) => toInput(v, c.code)).join(" ; ")} placeholder="2000 ; 5000 ; 10000" />)}</div></fieldset></ActionForm></section>
+      <section className="panel"><h2>Dépenses</h2><ActionForm action={saveExpenseSettings} submit="Enregistrer"><Check name="approval" defaultChecked={expenses.approval} label="Une dépense doit être approuvée avant le paiement" /><Field label="Pièce justificative obligatoire à partir de (FCFA)" name="document_from" inputMode="decimal" defaultValue={expenses.documentFrom === null ? "" : toInput(expenses.documentFrom, "XOF")} hint="0 = toujours. Vide = jamais. Dans une autre devise, la pièce est toujours exigée." /></ActionForm></section>
+      <section className="panel"><h2>Devises</h2><DataTable label="Devises" empty="Aucune devise." head={["Code", "Nom", "État", ""]} rows={currencies.map((c) => ({ key: c.code, cells: [c.code, c.name, <Badge key="b" status={c.active ? "verified" : "draft"}>{c.active ? "Active" : "Inactive"}</Badge>, <ActionForm key="f" action={saveCurrency} submit={c.active ? "Désactiver" : "Activer"} className="" button="btn btn-outline btn-sm"><input type="hidden" name="code" value={c.code} /><input type="hidden" name="name" value={c.name} />{!c.active && <input type="hidden" name="active" value="on" />}</ActionForm>] }))} />
+        <ActionForm action={saveCurrency} submit="Ajouter une devise" button="btn btn-green btn-sm" clear><div className="two"><Field label="Code" name="code" required maxLength={3} placeholder="CAD" /><Field label="Nom" name="name" required maxLength={60} placeholder="Dollar canadien" /></div><input type="hidden" name="active" value="on" /></ActionForm></section>
+      <section className="panel"><h2>E-mails et sauvegarde</h2><p>{mailReady() ? "Les e-mails sont configurés sur le serveur." : "Les e-mails ne sont pas configurés. Les messages restent visibles dans la gestion et sur la page de suivi, mais aucun e-mail ne part. Il faut ajouter SMTP_URL et MAIL_FROM au serveur."}</p><p>La copie JSON contient les dons et les comptes, sans mots de passe ni fichiers joints. Pour une sauvegarde complète, suivez la partie « Sauvegarde » du fichier README.</p><a className="btn btn-outline btn-sm" href="/gestion/parametres/sauvegarde">Télécharger une copie des données</a></section></>
+  );
+}

@@ -1,0 +1,116 @@
+[
+  {
+    "id": "education-chretienne",
+    "category": "Éducation",
+    "title": "Éducation chrétienne",
+    "text": "Un enseignement biblique et un accompagnement spirituel pour les enfants, les adolescents et les adultes.",
+    "image": "/blog/concert-2020/prep_02.webp",
+    "imageAlt": "Des jeunes écoutent deux responsables devant la croix de l'église",
+    "video": "",
+    "links": [
+      {
+        "label": "Voir les enseignements",
+        "href": "/webtv/categorie/enseignements"
+      },
+      {
+        "label": "Suivre les directs",
+        "href": "/live"
+      }
+    ]
+  },
+  {
+    "id": "vacances-bibliques",
+    "category": "Enfants et jeunes",
+    "title": "Vacances bibliques",
+    "text": "Des activités éducatives pendant les vacances, centrées sur la Parole de Dieu et le développement de chacun.",
+    "image": "/blog/concert-2020/prep_03.webp",
+    "imageAlt": "Des jeunes se prennent en photo dans l'église pendant les vacances bibliques",
+    "video": "",
+    "links": [
+      {
+        "label": "Lire le récit de 2019",
+        "href": "/blog/concert-childrens-fruit-2020"
+      },
+      {
+        "label": "Voir les vidéos pour enfants",
+        "href": "/webtv/categorie/enfants"
+      }
+    ]
+  },
+  {
+    "id": "films-et-productions",
+    "category": "Audiovisuel",
+    "title": "Films et productions chrétiennes",
+    "text": "Des films et des séries qui portent une leçon de vie et donnent envie de changer.",
+    "image": "",
+    "imageAlt": "Scène du film Légèreté d'esprit",
+    "video": "b38XSJkNaNU",
+    "links": [
+      {
+        "label": "Voir les films",
+        "href": "/webtv/categorie/films"
+      },
+      {
+        "label": "Voir les séries",
+        "href": "/webtv/series"
+      }
+    ]
+  },
+  {
+    "id": "mentorat-des-jeunes",
+    "category": "Jeunesse",
+    "title": "Mentorat des jeunes",
+    "text": "Nous encourageons les jeunes à cultiver de bonnes valeurs, le sens des responsabilités, la discipline et le leadership.",
+    "image": "",
+    "imageAlt": "Quatre jeunes discutent assis sous un arbre",
+    "video": "fGjgTLVM5VE",
+    "links": [
+      {
+        "label": "Voir les vidéos jeunesse",
+        "href": "/webtv/categorie/jeunesse"
+      },
+      {
+        "label": "Devenir bénévole",
+        "href": "/connexion/creer-un-compte?type=benevole"
+      }
+    ]
+  },
+  {
+    "id": "concerts-et-evenements",
+    "category": "Événements",
+    "title": "Concerts gospel et événements",
+    "text": "Des rassemblements chrétiens pour vivre la foi ensemble, partager et grandir spirituellement.",
+    "image": "/blog/concert-2020/concert_04.webp",
+    "imageAlt": "Des chanteurs de Children's Fruit sur scène",
+    "video": "",
+    "links": [
+      {
+        "label": "Voir les événements",
+        "href": "/evenements"
+      },
+      {
+        "label": "Lire le récit du premier concert",
+        "href": "/blog/concert-childrens-fruit-2019"
+      }
+    ]
+  },
+  {
+    "id": "famille-et-societe",
+    "category": "Famille",
+    "title": "Éducation familiale et sociale",
+    "text": "Nous faisons connaître les principes chrétiens, les valeurs de la famille et une conduite responsable en société.",
+    "image": "",
+    "imageAlt": "Enseignement sur la dot par le frère Patrick",
+    "video": "oVI-HzUlolM",
+    "links": [
+      {
+        "label": "Voir les vidéos sur la famille",
+        "href": "/webtv/categorie/famille"
+      },
+      {
+        "label": "Voir les enseignements",
+        "href": "/webtv/categorie/enseignements"
+      }
+    ]
+  }
+]

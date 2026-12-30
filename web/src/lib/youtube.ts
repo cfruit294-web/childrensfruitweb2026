@@ -10,15 +10,21 @@ export type Video = {
   title: string;
   description: string;
   publishedAt: string;
+  tags: string[];
   duration: string;
+  seconds: number;
   views: number;
+  likes: number | null;
   thumbnail: string;
   embeddable: boolean;
   live: "live" | "upcoming" | "none";
+  /** Date annoncée d'un direct à venir. */
+  scheduledAt: string | null;
 };
-export type Series = { id: string; title: string; videoIds: string[] };
+export type Series = { id: string; title: string; description: string; videoIds: string[] };
 export type Channel = {
   title: string;
+  description: string;
   views: number;
   subscribers: number | null;
   videos: Video[];
@@ -29,23 +35,24 @@ type Page<T> = { items?: T[]; nextPageToken?: string };
 type Thumbs = Record<string, { url: string } | undefined>;
 type ApiChannel = {
   id: string;
-  snippet: { title: string };
+  snippet: { title: string; description: string };
   statistics: { viewCount: string; subscriberCount?: string; hiddenSubscriberCount?: boolean };
   contentDetails: { relatedPlaylists: { uploads: string } };
 };
 type ApiItem = { contentDetails: { videoId: string } };
-type ApiPlaylist = { id: string; snippet: { title: string } };
+type ApiPlaylist = { id: string; snippet: { title: string; description: string } };
 type ApiVideo = {
   id: string;
   snippet: {
     title: string;
     description: string;
     publishedAt: string;
+    tags?: string[];
     thumbnails: Thumbs;
     liveBroadcastContent: Video["live"];
   };
   contentDetails: { duration?: string };
-  statistics?: { viewCount?: string };
+  statistics?: { viewCount?: string; likeCount?: string };
   status: { embeddable: boolean; privacyStatus: string };
   liveStreamingDetails?: { scheduledStartTime?: string };
 };
@@ -74,27 +81,38 @@ async function all<T>(endpoint: string, params: Record<string, string>): Promise
   return items;
 }
 
-function formatDuration(iso = ""): string {
+function parseDuration(iso = ""): number {
   const m = /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso);
-  if (!m) return "";
+  if (!m) return 0;
   const [d, h, min, s] = m.slice(1).map((v) => Number(v ?? 0));
-  const hours = d * 24 + h;
-  const sec = String(s).padStart(2, "0");
+  return ((d * 24 + h) * 60 + min) * 60 + s;
+}
+
+function formatDuration(total: number): string {
+  if (!total) return "";
+  const hours = Math.floor(total / 3600);
+  const min = Math.floor(total / 60) % 60;
+  const sec = String(total % 60).padStart(2, "0");
   return hours ? `${hours}:${String(min).padStart(2, "0")}:${sec}` : `${min}:${sec}`;
 }
 
 function toVideo(v: ApiVideo): Video {
   const t = v.snippet.thumbnails;
+  const seconds = parseDuration(v.contentDetails.duration);
   return {
     id: v.id,
     title: v.snippet.title,
     description: v.snippet.description,
     publishedAt: v.snippet.publishedAt,
-    duration: formatDuration(v.contentDetails.duration),
+    tags: v.snippet.tags ?? [],
+    duration: formatDuration(seconds),
+    seconds,
     views: Number(v.statistics?.viewCount ?? 0),
+    likes: v.statistics?.likeCount === undefined ? null : Number(v.statistics.likeCount),
     thumbnail: (t.maxres ?? t.standard ?? t.high ?? t.medium ?? t.default)?.url ?? `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
     embeddable: v.status.embeddable,
     live: v.snippet.liveBroadcastContent,
+    scheduledAt: v.liveStreamingDetails?.scheduledStartTime ?? null,
   };
 }
 
@@ -127,6 +145,7 @@ export const getChannel = cache(async (): Promise<Channel> => {
     .map((p, i) => ({
       id: p.id,
       title: p.snippet.title,
+      description: p.snippet.description,
       videoIds: [...new Set(seriesItems[i].map((x) => x.contentDetails.videoId))].filter((id) => known.has(id)),
     }))
     .filter((s) => s.videoIds.length);
@@ -134,6 +153,7 @@ export const getChannel = cache(async (): Promise<Channel> => {
   const { viewCount, subscriberCount, hiddenSubscriberCount } = channel.statistics;
   return {
     title: channel.snippet.title,
+    description: channel.snippet.description,
     views: Number(viewCount),
     subscribers: hiddenSubscriberCount || !subscriberCount ? null : Number(subscriberCount),
     videos,

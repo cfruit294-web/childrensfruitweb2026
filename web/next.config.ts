@@ -20,6 +20,13 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Lus à la demande : les articles, les polices et le logo des décharges doivent accompagner les pages en ligne.
+  outputFileTracingIncludes: { "/**": ["./src/content/blog/**/*", "./src/assets/**/*"] },
+  // La base embarquée ne sert que sur un PC : en ligne, le site utilise DATABASE_URL.
+  serverExternalPackages: ["@electric-sql/pglite"],
+  ...(process.env.VERCEL ? { outputFileTracingExcludes: { "/**": ["./node_modules/@electric-sql/**/*"] } } : {}),
+  // Preuves et factures : 4 Mo au maximum par fichier.
+  experimental: { serverActions: { bodySizeLimit: "4400kb" } },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com", pathname: "/vi/**" }],
   },
@@ -41,9 +48,12 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // Anciennes pages réservées aux membres, pas encore refaites.
-    return ["/communaute", "/bibliotheque/:path*", "/dashboard/:path*", "/accounts/:path*", "/inscription", "/admin/:path*"].map(
+    const join = ["benevole", "partenaire"].map((type) => ({ source: "/partenariat", has: [{ type: "query" as const, key: "sujet", value: type }], destination: `/connexion/creer-un-compte?type=${type}`, permanent: false }));
+    // Sur ce PC : YouTube refuse la plupart des vidéos si le site est ouvert par 127.0.0.1. localhost convient.
+    const local = { source: "/:path*", has: [{ type: "header" as const, key: "host", value: "127\\.0\\.0\\.1:3100" }], destination: "http://localhost:3100/:path*", permanent: false };
+    return [local, ...join, ...["/communaute", "/bibliotheque/:path*", "/dashboard/:path*", "/accounts/:path*", "/inscription", "/admin/:path*"].map(
       (source) => ({ source, destination: "/", permanent: false }),
-    );
+    )];
   },
 };
 

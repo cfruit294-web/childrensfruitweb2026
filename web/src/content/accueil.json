@@ -1,0 +1,78 @@
+{
+  "hero": {
+    "title": "Bâtir des vies par la foi, l'éducation et le mentorat",
+    "text": "Nous aidons les enfants à grandir, nous inspirons les jeunes et nous transformons des communautés par la Parole de Dieu, l'éducation chrétienne et des films porteurs de sens.",
+    "image": "/accueil/hero.webp",
+    "video": "",
+    "buttons": [
+      {
+        "label": "Découvrir notre mission",
+        "href": "/a-propos"
+      },
+      {
+        "label": "Voir nos activités",
+        "href": "/programmes"
+      }
+    ]
+  },
+  "statistics": [],
+  "youtubeStatistics": true,
+  "stories": [
+    {
+      "image": "/blog/concert-2020/concert_06.webp",
+      "imageAlt": "Des jeunes de Children's Fruit réunis en cercle, main dans la main",
+      "category": "Évangélisation",
+      "title": "L'Évangile chanté dans un bus de la SOTRA",
+      "text": "Montée au Carrefour la Vie, l'équipe a chanté et partagé sa foi avec les voyageurs, après une première sortie dans la rue.",
+      "href": "/blog/concert-childrens-fruit-2020"
+    },
+    {
+      "image": "/blog/concert-2020/prep_01.webp",
+      "imageAlt": "Un groupe de jeunes de Children's Fruit devant la croix de l'église",
+      "category": "Vacances bibliques",
+      "title": "Une semaine pour apprendre et grandir dans la foi",
+      "text": "Du 29 juillet au 5 août 2019, les jeunes se sont retrouvés pour étudier, répéter et préparer leur concert.",
+      "href": "/blog/concert-childrens-fruit-2020"
+    },
+    {
+      "image": "/blog/concert-2019/concert_03.webp",
+      "imageAlt": "Un jeune joue de la batterie dans l'église",
+      "category": "Musique et louange",
+      "title": "Les débuts du concert annuel",
+      "text": "Répétitions, prière, installation de la scène : les coulisses de la première soirée de louange.",
+      "href": "/blog/concert-childrens-fruit-2019"
+    }
+  ],
+  "gallery": [
+    {
+      "image": "/blog/concert-2020/concert_05.webp",
+      "alt": "Le chœur sur scène, concert « Choisis la vie »",
+      "href": "/blog/concert-childrens-fruit-2020"
+    },
+    {
+      "image": "/blog/concert-2020/concert_04.webp",
+      "alt": "Chanteurs au micro pendant le concert",
+      "href": "/blog/concert-childrens-fruit-2020"
+    },
+    {
+      "image": "/blog/concert-2020/prep_04.webp",
+      "alt": "Les jeunes réunis devant la croix",
+      "href": "/blog/concert-childrens-fruit-2020"
+    },
+    {
+      "image": "/blog/concert-2020/prep_02.webp",
+      "alt": "Répétition dans l'église",
+      "href": "/blog/concert-childrens-fruit-2020"
+    },
+    {
+      "image": "/blog/concert-2019/concert_03.webp",
+      "alt": "Un jeune à la batterie",
+      "href": "/blog/concert-childrens-fruit-2019"
+    },
+    {
+      "image": "/blog/concert-2019/prep_08.webp",
+      "alt": "Photo de groupe dans l'église",
+      "href": "/blog/concert-childrens-fruit-2019"
+    }
+  ]
+}

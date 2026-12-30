@@ -1,0 +1,10 @@
+export const DONOR_TYPES = { individual: "Particulier", organization: "Organisation", company: "Entreprise", church: "Église", association: "Association", sponsor: "Parrain ou sponsor" } as const;
+export type DonorType = keyof typeof DONOR_TYPES;
+export const FREQUENCIES = { once: "Une seule fois", monthly: "Chaque mois", quarterly: "Chaque trimestre", yearly: "Chaque année" } as const;
+export type Frequency = keyof typeof FREQUENCIES;
+export const STATUSES = { pending: "Intention en attente", info_requested: "Précision demandée", proof_submitted: "Preuve à vérifier", proof_rejected: "Preuve refusée", verified: "Don vérifié", cancelled: "Annulé" } as const;
+export type DonationStatus = keyof typeof STATUSES;
+export const PROOF_STATUSES = { submitted: "À vérifier", accepted: "Acceptée", rejected: "Refusée" } as const;
+export const EXPENSE_STATUSES = { draft: "Brouillon", submitted: "Soumise", approved: "Approuvée", paid: "Payée", rejected: "Refusée", cancelled: "Annulée" } as const;
+export type ExpenseStatus = keyof typeof EXPENSE_STATUSES;
+export const ENTRY_KINDS = { donation: "Don", income: "Recette", expense: "Dépense", opening: "Solde d'ouverture", transfer: "Transfert", fund_transfer: "Transfert entre fonds", adjustment: "Ajustement", manual: "Écriture manuelle", reversal: "Annulation" } as const;

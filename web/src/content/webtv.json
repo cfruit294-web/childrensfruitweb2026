@@ -1,0 +1,15 @@
+{
+  "featured": ["7PW4jCGrWfI", "DUd1fZlD58g", "7cyJrbMxfyw", "o1ifnfwmx8c", "fGjgTLVM5VE"],
+  "sections": ["featured", "films", "series", "enseignements", "jeunesse", "recentes"],
+  "categories": {
+    "films": ["7cyJrbMxfyw", "o1ifnfwmx8c", "b38XSJkNaNU"],
+    "enseignements": ["0s-mwk1MB0k", "N7EUrVQTFNY", "oVI-HzUlolM", "Yg0GHLYVWmY"],
+    "enfants": ["fGjgTLVM5VE", "xFdI9qdnNTs"],
+    "jeunesse": ["o1ifnfwmx8c", "b38XSJkNaNU", "7cyJrbMxfyw", "t-kVnmurf-Q", "pMCqQubYT4U", "cTFipuE4Gag"],
+    "famille": ["N7EUrVQTFNY", "oVI-HzUlolM"]
+  },
+  "playlists": {
+    "PLyTOlZF3pm7ar6gtfaTlguAk-zBZ4HAyP": { "categories": ["enseignements"], "series": false },
+    "PLyTOlZF3pm7aY6IOiCZ7UWouOTQ6DNrMV": { "categories": ["jeunesse"], "series": true }
+  }
+}
