@@ -7,20 +7,6 @@
     "links": []
   },
   {
-    "name": "Papa Alex",
-    "role": "Président",
-    "photo": "",
-    "bio": "",
-    "links": []
-  },
-  {
-    "name": "Papa Augustin",
-    "role": "Directeur de l'évangélisation",
-    "photo": "",
-    "bio": "",
-    "links": []
-  },
-  {
     "name": "Moses Zegbah Zimay",
     "role": "Vice-président et administrateur",
     "photo": "/equipe/moses-zimay.webp",
@@ -37,7 +23,14 @@
   {
     "name": "Amelia Kaizer",
     "role": "Directrice de la protection de l'enfance",
-    "photo": "/equipe/amelia-kaizer.webp",
+    "photo": "/equipe/amelia-kaizer-pro.webp",
+    "bio": "",
+    "links": []
+  },
+  {
+    "name": "Ibrahim Kawa",
+    "role": "",
+    "photo": "/equipe/ibrahim-kawa.webp",
     "bio": "",
     "links": []
   }
