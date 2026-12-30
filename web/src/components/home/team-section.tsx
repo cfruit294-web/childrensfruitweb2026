@@ -16,7 +16,7 @@ export function TeamSection() {
             <li key={m.name}>
               <div className="h-photo">{m.photo ? <Image src={m.photo} alt={m.name} fill sizes="160px" /> : <span aria-hidden="true">{initials(m.name)}</span>}</div>
               <h3>{m.name}</h3>
-              <p>{m.role}</p>
+              {m.role && <p>{m.role}</p>}
               {m.bio && <p>{m.bio}</p>}
               {m.links.length > 0 && <p className="h-team-links">{m.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" aria-label={`${l.label} de ${m.name}`}>{l.label}</a>)}</p>}
             </li>
