@@ -18,10 +18,13 @@ const allRows = (t: Table) => [...t.rows, ...(t.total ? [t.total] : [])];
 /** Un texte qui commence comme une formule serait exécuté par Excel : l'apostrophe l'en empêche. */
 const inert = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
 
+const csvLine = (cells: string[]) => cells.map((c) => (/[";\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(";");
+/** Tableau simple, une ligne de titres puis les données. */
+export const csvText = (rows: string[][]) => `\uFEFF${rows.map((r) => csvLine(r.map(inert))).join("\r\n")}\r\n`;
+
 export function toCsv(title: string, tables: Table[]): Uint8Array {
-  const line = (cells: string[]) => cells.map((c) => (/[";\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(";");
   const raw = (v: Cell, c: Column, cur: string) => (v === null ? "" : c.kind === "money" ? toInput(Number(v), cur) : typeof v === "number" ? String(v) : inert(v));
-  const out = [line([inert(title)])];
+  const line = csvLine, out = [line([inert(title)])];
   for (const t of tables) out.push("", line([t.title, t.currency]), line(t.columns.map((c) => c.label)), ...allRows(t).map((r) => line(r.map((v, i) => raw(v, t.columns[i], t.currency)))));
   return new TextEncoder().encode(`\uFEFF${out.join("\r\n")}\r\n`);
 }

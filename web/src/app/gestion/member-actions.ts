@@ -2,8 +2,8 @@
 
 import { after } from "next/server";
 import { ACCESS_KEYS, MEMBER_ROLES, type AccessMap, type AccessSetting, type MemberRole } from "@/lib/access-rules";
-import { membersWith } from "@/lib/access";
 import { staff } from "@/lib/action";
+import { propose } from "@/lib/approvals";
 import { audit } from "@/lib/audit";
 import { closeAllSessions } from "@/lib/auth";
 import { one, tx } from "@/lib/db";
@@ -85,17 +85,18 @@ export async function prepareReport(fd: FormData) {
     return { ok: "Rapport préparé.", go: `/espace/rapports/${id}` };
   });
 }
+/** Publier demande trois signatures. Retirer est immédiat. */
 export async function setReport(id: number, publish: boolean) {
   return staff("reports.publish", async (user) => {
-    await tx(async (run) => {
-      const r = await one<{ kind: MemberReportKind; title: string; status: string }>("select kind, title, status from published_reports where id = $1 for update", [id], run);
-      if (!r || r.status !== (publish ? "draft" : "published")) throw new UserError("Ce rapport a déjà changé d'état. Rechargez la page.");
-      await run("update published_reports set status = $2, published_at = case when $3::boolean then now() else published_at end, published_by = $4 where id = $1", [id, publish ? "published" : "withdrawn", publish, user.id]);
-      await audit(run, user, publish ? "Rapport publié" : "Rapport retiré", "member_report", id, { status: r.status }, { status: publish ? "published" : "withdrawn" });
-      if (publish) for (const u of await membersWith(run, r.kind)) await notifyMember(run, u, { title: `Nouveau ${REPORT_KINDS[r.kind].toLowerCase()}`, body: r.title, link: `/espace/rapports/${id}` });
+    const r = await tx(async (run) => {
+      if (publish) return propose(run, user, "report", [id]);
+      if (user.role === "accountant") throw new UserError("Le retrait revient au responsable comptable ou au super administrateur.");
+      if (!(await one("update published_reports set status = 'withdrawn', published_by = $2 where id = $1 and status = 'published' returning id", [id, user.id], run))) throw new UserError("Ce rapport a déjà changé d'état. Rechargez la page.");
+      await audit(run, user, "Rapport retiré", "member_report", id, { status: "published" }, { status: "withdrawn" });
+      return "Rapport retiré.";
     });
     after(flushMail);
-    return publish ? "Rapport publié pour les membres autorisés." : "Rapport retiré.";
+    return r;
   });
 }
 

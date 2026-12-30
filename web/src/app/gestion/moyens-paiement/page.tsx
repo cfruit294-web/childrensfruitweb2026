@@ -25,9 +25,9 @@ export default async function Page() {
   await requirePermission("methods.manage");
   const [methods, accounts, currencies] = await Promise.all([q<Method>("select m.*, u.name approver from payment_methods m left join users u on u.id = m.approved_by order by active desc, m.id"), listAccounts("is_money and active"), getCurrencies()]);
   return (
-    <><h1>Moyens de paiement</h1>
+    <><h1>Moyens de paiement</h1><p>Retirer un moyen de paiement est immédiat. L&apos;afficher, ou changer un moyen affiché, demande les trois signatures.</p>
       {!methods.some((m) => m.active) && <p className="note note-warn">Aucun moyen de paiement n&apos;est actif. Les donateurs peuvent annoncer un don ; le site leur dit que l&apos;équipe les contactera.</p>}
       <Fold title="Ajouter un moyen de paiement"><Form accounts={accounts} currencies={currencies} /></Fold>
-      {methods.map((m) => <section key={m.id} className="panel"><div className="head"><h2>{m.name}</h2><Badge status={m.active ? "verified" : "draft"}>{m.active ? "Affiché" : "Inactif"}</Badge></div><p className="meta">{m.identifier}{m.approver && `. Approuvé par ${m.approver}, ${stamp(m.approved_at!)}`}</p><details><summary>Modifier</summary><Form m={m} accounts={accounts} currencies={currencies} /></details></section>)}</>
+      {methods.map((m) => <section key={m.id} className="panel"><div className="head"><h2>{m.name}</h2><Badge status={m.active ? "verified" : "draft"}>{m.active ? "Affiché" : "Inactif"}</Badge></div><p className="meta">{m.identifier}{m.approver && `. Validé par ${m.approver}, ${stamp(m.approved_at!)}`}</p><details><summary>Modifier</summary><Form m={m} accounts={accounts} currencies={currencies} /></details></section>)}</>
   );
 }

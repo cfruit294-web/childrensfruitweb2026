@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Projets et fonds" };
 const STATES = { active: "Actif", paused: "En pause", closed: "Fermé" } as const;
 const ICONS = [["heart", "Cœur"], ["book", "Livre"], ["child", "Enfant"], ["youth", "Jeunes"], ["film", "Film"], ["calendar", "Calendrier"], ["live", "Direct"], ["gift", "Cadeau"]] as const;
 const Form = ({ p, currencies }: { p?: Project; currencies: Currency[] }) => (
-  <ActionForm action={saveProject.bind(null, p?.id ?? null)} submit="Enregistrer" button="btn btn-green btn-sm" clear={!p}>
+  <ActionForm action={saveProject.bind(null, p?.id ?? null)} submit="Demander l'enregistrement" button="btn btn-green btn-sm" clear={!p}>
     <div className="two">
       <Field label="Nom" name="name" required maxLength={100} defaultValue={p?.name} /><Select label="État" name="status" options={Object.entries(STATES)} defaultValue={p?.status ?? "active"} />
       <Field label="Budget prévu" name="budget" inputMode="decimal" defaultValue={p?.budget ? toInput(p.budget, p.budget_currency) : ""} /><Select label="Devise du budget" name="budget_currency" options={currencyOptions(currencies)} defaultValue={p?.budget_currency} />
@@ -31,7 +31,7 @@ export default async function Page() {
   return (
     <><h1>Projets et fonds</h1><p>Chaque projet a son propre fonds. L&apos;argent réservé à un projet ne peut pas payer autre chose sans un transfert justifié.</p>
       {manage && <div className="g-two"><Fold title="Créer un projet"><Form currencies={currencies} /></Fold>
-        <Fold title="Transférer entre deux fonds"><ActionForm action={moveFund} submit="Transférer" button="btn btn-orange btn-sm" confirm="Confirmer ce transfert entre fonds ?" clear><div className="two"><Select label="Fonds de départ" name="from_id" options={options} /><Select label="Fonds d'arrivée" name="to_id" options={options} /><Field label="Montant" name="amount" required inputMode="decimal" /><Select label="Devise" name="currency" options={currencyOptions(currencies)} /></div><Area label="Justification" name="reason" required maxLength={500} /><Check name="agree" label="Si le fonds de départ est réservé : l'accord nécessaire a été obtenu" /></ActionForm></Fold></div>}
+        <Fold title="Transférer entre deux fonds"><ActionForm action={moveFund} submit="Demander le transfert" button="btn btn-orange btn-sm" clear><div className="two"><Select label="Fonds de départ" name="from_id" options={options} /><Select label="Fonds d'arrivée" name="to_id" options={options} /><Field label="Montant" name="amount" required inputMode="decimal" /><Select label="Devise" name="currency" options={currencyOptions(currencies)} /></div><Area label="Justification" name="reason" required maxLength={500} /><Check name="agree" label="Si le fonds de départ est réservé : l'accord nécessaire a été obtenu" /></ActionForm></Fold></div>}
       {projects.map((p) => {
         const mine = funds.filter((f) => f.project_id === p.id), spent = mine.find((f) => f.currency === p.budget_currency)?.spent ?? 0;
         return (

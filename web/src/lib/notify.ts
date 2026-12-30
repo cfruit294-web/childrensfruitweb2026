@@ -10,7 +10,7 @@ export const mailReady = () => Boolean(process.env.SMTP_URL && process.env.MAIL_
 
 type Note = { title: string; body?: string; link?: string; donationId?: number; fileId?: string };
 const insert = (run: Q, n: Note, userId: number | null, email: string, forDonor: boolean) =>
-  run("insert into notifications (user_id, donation_id, for_donor, title, body, link, email_to, file_id, email_status) values ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9)", [
+  run<{ id: number }>("insert into notifications (user_id, donation_id, for_donor, title, body, link, email_to, file_id, email_status) values ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9) returning id", [
     userId, n.donationId ?? null, forDonor, n.title, n.body ?? "", n.link ?? "", email, n.fileId ?? null, !email ? "none" : mailReady() ? "pending" : "not_configured",
   ]);
 
@@ -22,7 +22,7 @@ export async function notifyStaff(run: Q, permission: Permission, note: Note) {
 export const notifyDonor = (run: Q, d: { id: number; user_id: number | null; email: string }, note: Omit<Note, "donationId">) => insert(run, { ...note, donationId: d.id }, d.user_id, d.email, true);
 /** Message personnel à un membre : missions, compte, rapports. */
 export const notifyMember = (run: Q, u: { id: number; email: string }, note: Note) => insert(run, note, u.id, u.email, false);
-export const mailOnly = (run: Q, email: string, note: Note) => insert(run, note, null, email, false);
+export const mailOnly = async (run: Q, email: string, note: Note) => (await insert(run, note, null, email, false))[0].id;
 
 /** Envoi immédiat, sans copie dans la base : codes de vérification. */
 export async function sendNow(to: string, subject: string, text: string): Promise<boolean> {

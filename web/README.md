@@ -128,13 +128,24 @@ Une intention n'est jamais comptée comme une recette. Une preuve refusée peut 
 
 | Rôle | Droits |
 |---|---|
-| Super administrateur | Tout, dont l'équipe, les réglages et la réouverture d'un mois |
-| Responsable financier | Dons, vérification, comptes, approbation et paiement des dépenses, moyens de paiement |
+| Super administrateur | Valide en dernier les opérations comptables. Tout le reste, dont l'équipe, les réglages et la réouverture d'un mois |
+| Président | Confirme les opérations comptables. Lit les comptes, les rapports et l'historique |
+| Responsable comptable | Soumet les opérations comptables. Dons, vérification, paiement des dépenses validées, moyens de paiement |
 | Responsable des dons | Suivi des dons. Vérification seulement si la case est cochée pour cette personne |
-| Comptable | Comptes et dépenses, sans les coordonnées des donateurs |
+| Comptable | Prépare les opérations comptables et les rapports, sans les coordonnées des donateurs |
 | Responsable des bénévoles | Missions : créer, suivre, valider |
 | Partenaire | Vidéos, missions, rapports publiés et ses propres dons |
 | Bénévole | Vidéos et missions |
+
+### Trois signatures pour la comptabilité
+
+Le comptable prépare → le responsable comptable soumet → le Président confirme → le super administrateur valide. Rien n'entre dans les comptes et rien n'est publié avant la dernière signature (`/gestion/validations`).
+
+- Concerné : recettes, dépenses, soldes d'ouverture, transferts, rapprochements, écritures manuelles, annulations, clôture et réouverture d'un mois, plan comptable, projets et fonds, moyens de paiement affichés, publication des rapports.
+- Trois personnes différentes, chacune avec son rôle. La base refuse une signature dans le désordre, une double signature, et toute écriture sans demande validée (`007_trois_signatures.sql`).
+- Le contenu d'une demande ne change plus. En cas d'erreur, elle est refusée avec un motif, puis refaite.
+- Exception : un don est vérifié avec sa preuve par une personne autorisée, comme avant.
+- Il faut donc un compte actif pour chacun des trois rôles, sinon les opérations restent en attente.
 
 ### Bénévoles et partenaires
 
@@ -154,6 +165,10 @@ Tout le monde les lit. Pour écrire, il faut un compte, avec un e-mail confirmé
 ### Règles tenues par la base
 
 Débit = crédit ; écritures, historique et fichiers non modifiables ; une opération ne s'écrit qu'une fois ; un mois clôturé ne reçoit plus d'écriture ; un compte d'argent n'accepte que sa devise. Les devises ne sont jamais additionnées. `npm test` contrôle ces règles.
+
+### Newsletter
+
+Le formulaire de l'accueil et du blog enregistre l'adresse, puis envoie un message de confirmation et de remerciement avec un lien de désinscription. Le super administrateur voit, cherche, télécharge et supprime les adresses dans `/gestion/newsletter`. Tant que les e-mails ne sont pas configurés, les adresses sont gardées et le message reste en attente : un bouton l'envoie ensuite. Le site n'envoie pas les lettres elles-mêmes.
 
 ### E-mails
 

@@ -16,6 +16,9 @@ export const today = () => new Date().toISOString().slice(0, 10); // Abidjan = U
 /** Une seule écriture à la fois : les contrôles de solde ne peuvent pas se croiser. */
 export const lockBooks = (run: Q) => run("select pg_advisory_xact_lock(20260001)::text");
 
+/** Relie les écritures de cette transaction à la demande signée. La base le contrôle à la fin. */
+export const linkApproval = (run: Q, id: number) => run("select set_config('cf.approval', $1, true)", [String(id)]);
+
 export async function getAccount(run: Q, id: number, check: "money" | "income" | "expense" | "any", currency?: string): Promise<Account> {
   const a = await one<Account>("select * from accounts where id = $1", [id], run);
   if (!a || !a.active) throw new UserError("Ce compte n'existe pas ou n'est plus actif.");
@@ -41,7 +44,7 @@ export async function post(run: Q, user: User, e: Entry): Promise<number> {
   const n = await nextNumber(run, `journal-${e.date.slice(0, 4)}`);
   const number = `J-${e.date.slice(0, 4)}-${String(n).padStart(6, "0")}`;
   const row = await one<{ id: number }>(
-    "insert into journal_entries (number, entry_date, description, kind, currency, source_key, reversal_of, file_id, created_by) values ($1, $2::date, $3, $4, $5, $6, $7, $8::uuid, $9) returning id",
+    "insert into journal_entries (number, entry_date, description, kind, currency, source_key, reversal_of, file_id, created_by, approval_id) values ($1, $2::date, $3, $4, $5, $6, $7, $8::uuid, $9, nullif(current_setting('cf.approval', true), '')::bigint) returning id",
     [number, e.date, e.description, e.kind, e.currency, e.key, e.reversalOf ?? null, e.fileId ?? null, user.id], run,
   );
   for (const l of e.lines) {

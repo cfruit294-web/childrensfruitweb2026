@@ -11,11 +11,17 @@ const id = async (sql) => Number((await db.query(sql)).rows[0].id);
 before(async () => {
   db = await PGlite.create();
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
-  await db.exec("insert into users (email, name, password_hash, role) values ('a@b.c', 'Test', 'x', 'super_admin')");
+  await db.exec("insert into users (email, name, password_hash, role) values ('a@b.c', 'Test', 'x', 'super_admin'), ('f@b.c', 'F', 'x', 'finance'), ('p@b.c', 'P', 'x', 'president')");
 });
-const entry = (lines, { date = "2026-03-10", key = `k${++n}`, currency = "XOF" } = {}) =>
+// Une demande signée par les trois personnes : 2 soumet, 3 confirme, 1 valide.
+const request = async (t, op, args = []) => (await t.query("insert into approvals (request_key, op, args, title, status, created_by, submitted_by, submitted_at) values ($1, $2, $3::jsonb, 'x', 'submitted', 2, 2, now()) returning id", [`a${++n}`, op, JSON.stringify(args)])).rows[0].id;
+const confirm = (t, a, who = 3) => t.query("update approvals set status = 'confirmed', confirmed_by = $2, confirmed_at = now() where id = $1", [a, who]);
+const validate = (t, a, who = 1) => t.query("update approvals set status = 'done', validated_by = $2, validated_at = now() where id = $1", [a, who]);
+const signed = async (t, op, args) => { const a = await request(t, op, args); await confirm(t, a); await validate(t, a); return a; };
+const entry = (lines, { date = "2026-03-10", key = `k${++n}`, currency = "XOF", approval } = {}) =>
   db.transaction(async (t) => {
-    const e = (await t.query("insert into journal_entries (number, entry_date, description, kind, currency, source_key, created_by) values ($1, $2::date, 'x', 'manual', $3, $4, 1) returning id", [`N${++n}`, date, currency, key])).rows[0].id;
+    const a = approval === undefined ? await signed(t, "manual") : approval;
+    const e = (await t.query("insert into journal_entries (number, entry_date, description, kind, currency, source_key, created_by, approval_id) values ($1, $2::date, 'x', 'manual', $3, $4, 1, $5) returning id", [`N${++n}`, date, currency, key, a])).rows[0].id;
     for (const [code, debit, credit, project] of lines) await t.query("insert into journal_lines (entry_id, account_id, project_id, debit, credit) select $1, id, $2, $3, $4 from accounts where code = $5", [e, project ?? null, debit, credit, code]);
     return e;
   });
@@ -40,7 +46,9 @@ test("la même opération ne s'écrit pas deux fois", async () => {
 test("devise du compte, fonds obligatoire, mois clos", async () => {
   await assert.rejects(entry([["571", 1, 0], ["701", 0, 1, 1]], { currency: "EUR" }), /Devise différente/);
   await assert.rejects(entry([["571", 1, 0], ["701", 0, 1]]), /sans fonds/);
-  await db.query("insert into closed_periods (month, closed_by) values ('2026-02-01', 1)");
+  await assert.rejects(db.query("insert into closed_periods (month, closed_by) values ('2026-02-01', 1)"), /trois signatures/);
+  await db.transaction(async (t) => { await signed(t, "period", ["2026-02-01", true]); await t.query("insert into closed_periods (month, closed_by) values ('2026-02-01', 1)"); });
+  await assert.rejects(db.query("delete from closed_periods"), /trois signatures/);
   await assert.rejects(entry([["571", 1, 0], ["701", 0, 1, 1]], { date: "2026-02-10" }), /PERIODE_CLOSE/);
 });
 test("un compte utilisé ne change pas de nature et ne se supprime pas", async () => {
@@ -93,8 +101,41 @@ test("un seul engagement en cours par personne et par mission", async () => {
 });
 test("un rapport publié ne change plus, il se retire seulement", async () => {
   const r = await id("insert into published_reports (kind, title, date_from, date_to, message, data, created_by) values ('finance', 'R', '2026-01-01', '2026-03-31', '', '[]', 1) returning id");
-  await db.query(`update published_reports set status = 'published', published_at = now(), published_by = 1 where id = ${r}`);
+  const publish = `update published_reports set status = 'published', published_at = now(), published_by = 1 where id = ${r}`;
+  await assert.rejects(db.query(publish), /trois signatures/);
+  await db.transaction(async (t) => { await signed(t, "report", [r]); await t.query(publish); });
   await assert.rejects(db.query(`update published_reports set data = '[1]' where id = ${r}`));
   await assert.rejects(db.query(`delete from published_reports where id = ${r}`));
   await db.query(`update published_reports set status = 'withdrawn' where id = ${r}`);
+});
+test("comptabilité : trois signatures, dans l'ordre, par trois personnes", async () => {
+  const lines = [["571", 10, 0], ["701", 0, 10, 1]];
+  await assert.rejects(entry(lines, { approval: null }), /trois signatures/);
+  const a = await request(db, "manual");
+  await assert.rejects(entry(lines, { approval: a }), /trois signatures/);
+  await assert.rejects(validate(db, a), /ordre incorrect/);
+  await assert.rejects(confirm(db, a, 1), /rôle incorrect/);
+  await assert.rejects(confirm(db, a, 2), /rôle incorrect/);
+  await confirm(db, a);
+  await assert.rejects(entry(lines, { approval: a }), /trois signatures/);
+  await assert.rejects(validate(db, a, 3), /rôle incorrect/);
+  await assert.rejects(db.query("update approvals set fields = '{\"amount\":\"9\"}' where id = $1", [a]), /définitif/);
+  await assert.rejects(db.query("update approvals set submitted_by = 1 where id = $1", [a]), /refusée/);
+  await validate(db, a);
+  await assert.rejects(entry(lines, { approval: a }), /trois signatures/, "une demande déjà utilisée ne sert pas une deuxième fois");
+  await assert.rejects(db.query("update approvals set status = 'prepared' where id = $1", [a]), /définitif/);
+  await assert.rejects(db.query("delete from approvals"), /définitif/);
+  await assert.rejects(db.query("insert into approvals (request_key, op, title, status, created_by, submitted_by, confirmed_by, validated_by) values ('z', 'manual', 'x', 'done', 1, 2, 3, 1)"), /ordre incorrect/);
+});
+test("changer de rôle ne permet pas de signer deux fois", async () => {
+  const a = await request(db, "manual");
+  await db.query("update users set role = 'president' where id = 2");
+  await assert.rejects(confirm(db, a, 2), /trois personnes différentes/);
+  await db.query("update users set role = 'finance' where id = 2");
+});
+test("un moyen de paiement ne s'affiche pas sans les trois signatures", async () => {
+  const show = "update payment_methods set active = true, recipient = 'x', approved_by = 1, approved_at = now() where id = 1";
+  await assert.rejects(db.query(show), /trois signatures/);
+  await db.transaction(async (t) => { await signed(t, "method", [1]); await t.query(show); });
+  await db.query("update payment_methods set active = false where id = 1");
 });

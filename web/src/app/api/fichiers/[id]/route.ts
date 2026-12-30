@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/fichi
     file.kind === "proof" ? can(user, "donations.view")
     : file.kind === "document" ? can(user, "books.view")
     : file.kind === "receipt" ? can(user, "donations.view") || Boolean(await one("select 1 from receipts r join donations d on d.id = r.donation_id where r.file_id = $1::uuid and d.user_id = $2 and r.revoked_at is null", [id, user.id]))
-    : file.kind === "report" ? can(user, "reports.publish") || Boolean(await reportOf(id, await accessOf(user)))
+    : file.kind === "report" ? can(user, "reports.read") || Boolean(await reportOf(id, await accessOf(user)))
     : can(user, "settings.manage");
   return allowed ? fileResponse(file, new URL(request.url).searchParams.has("voir")) : refuse();
 }

@@ -17,7 +17,17 @@ const Totals = ({ list }: { list: Sum[] }) => <>{list.length ? list.map((s) => <
 
 export default async function Page() {
   const user = await requireUser();
-  return <><h1>Tableau de bord</h1>{can(user, "donations.view") && <Gifts verify={can(user, "donations.verify")} />}{can(user, "books.view") && <Books />}</>;
+  return <><h1>Tableau de bord</h1>{can(user, "donations.view") && <Gifts verify={can(user, "donations.verify")} />}{can(user, "books.view") && <Books />}{can(user, "newsletter.manage") && <News />}</>;
+}
+
+async function News() {
+  const s = await one<{ n: number; fresh: number }>("select count(*)::int n, count(*) filter (where subscribed_at >= date_trunc('month', now()))::int fresh from subscribers where unsubscribed_at is null");
+  return (
+    <section>
+      <div className="head"><h2>Newsletter</h2><Link className="btn btn-outline btn-sm" href="/gestion/newsletter">Voir les adresses</Link></div>
+      <dl className="tiles"><div><dt>Abonnés</dt><dd><Link href="/gestion/newsletter">{s!.n}</Link></dd></div><div><dt>Nouveaux ce mois-ci</dt><dd>{s!.fresh}</dd></div></dl>
+    </section>
+  );
 }
 
 async function Gifts({ verify }: { verify: boolean }) {
@@ -68,7 +78,7 @@ async function Books() {
     <section>
       <div className="head"><h2>Comptabilité</h2><Link className="btn btn-outline btn-sm" href="/gestion/rapports">Rapports</Link></div>
       <dl className="tiles">
-        <div><dt>Dépenses à approuver</dt><dd><Link href="/gestion/depenses?etat=submitted">{waiting("submitted").reduce((s, x) => s + x.n, 0)}</Link></dd></div>
+        <div><dt>Dépenses à valider</dt><dd><Link href="/gestion/depenses?etat=submitted">{waiting("submitted").reduce((s, x) => s + x.n, 0)}</Link></dd></div>
         <div><dt>Dépenses à payer</dt><dd><Link href="/gestion/depenses?etat=approved">{waiting("approved").reduce((s, x) => s + x.n, 0)}</Link></dd></div>
       </dl>
       {!totals.length && <p className="panel meta">Aucune opération enregistrée. Commencez par les soldes d&apos;ouverture dans la <Link href="/gestion/tresorerie">trésorerie</Link>.</p>}

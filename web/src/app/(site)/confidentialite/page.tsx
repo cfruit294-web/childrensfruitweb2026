@@ -26,8 +26,10 @@ export default function Page() {
         <p>Si vous commentez une vidéo, votre commentaire est public, avec votre prénom et l&apos;initiale de votre nom. Vous pouvez le supprimer à tout moment. Notre équipe peut masquer un commentaire.</p>
         <p>Pour faire supprimer votre compte, écrivez-nous ou appelez-nous.</p>
         <p>Si vous créez un compte, votre mot de passe est enregistré sous une forme illisible. Un seul cookie, nécessaire à la connexion, est déposé quand vous vous connectez.</p>
+        <h2>Votre inscription à la newsletter</h2>
+        <p>Quand vous vous inscrivez, nous enregistrons votre adresse e-mail et la date. L&apos;adresse sert uniquement à vous envoyer nos nouvelles. Seul l&apos;administrateur du site la voit. Le message de bienvenue contient un lien pour vous désinscrire, et vous pouvez nous demander de supprimer l&apos;adresse.</p>
         <h2>Ce que vous nous envoyez par WhatsApp</h2>
-        <p>Les formulaires de contact et d&apos;inscription aux nouvelles préparent un message dans WhatsApp. Ces messages ne sont pas enregistrés sur ce site : votre message nous parvient seulement si vous l&apos;envoyez. Nous l&apos;utilisons pour vous répondre et, si vous l&apos;avez demandé, pour vous écrire.</p>
+        <p>Les formulaires de contact préparent un message dans WhatsApp. Ces messages ne sont pas enregistrés sur ce site : votre message nous parvient seulement si vous l&apos;envoyez. Nous l&apos;utilisons pour vous répondre et, si vous l&apos;avez demandé, pour vous écrire.</p>
         <h2>Les services extérieurs</h2>
         <ul>
           <li>Les vidéos sont lues par YouTube, en mode de confidentialité renforcé. YouTube reçoit votre adresse IP quand son lecteur s&apos;affiche.</li>

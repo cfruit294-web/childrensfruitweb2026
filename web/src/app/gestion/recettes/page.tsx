@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   ]);
   return (
     <><h1>Recettes</h1><p>Les dons vérifiés arrivent ici tout seuls. Ajoutez à la main seulement l&apos;argent qui ne vient pas d&apos;un don suivi sur le site.</p>
-      {write && <Fold title="Ajouter une recette"><ActionForm action={addIncome} submit="Enregistrer la recette" clear><div className="two">
+      {write && <Fold title="Ajouter une recette"><ActionForm action={addIncome} submit="Demander l'enregistrement" clear><div className="two">
         <Field label="Date" name="date" type="date" required defaultValue={today()} max={today()} /><Field label="Description" name="description" required />
         <Field label="Montant" name="amount" required inputMode="decimal" /><Select label="Devise" name="currency" options={currencyOptions(currencies)} />
         <Select label="Catégorie" name="account_id" options={incomes.map((a) => [a.id, a.name] as const)} /><Select label="Compte qui a reçu l'argent" name="money_account_id" options={money.map((a) => [a.id, `${a.name} (${a.currency})`] as const)} />
@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <Field label="Référence de transaction" name="tx_ref" maxLength={80} /><label>Pièce justificative<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" /></label>
       </div><Area label="Notes" name="notes" /></ActionForm></Fold>}
       <DataTable label="Recettes" empty="Aucune recette." head={["Date", "Référence", "Description", "Montant", "Catégorie", "Projet", "Compte", "Pièce", ""]} rows={rows.map((r) => ({ key: r.entry_id, cells: [day(r.day), r.donation && gifts ? <Link href={`/gestion/dons/${r.donation}`}>{r.ref}</Link> : r.ref, <>{r.description}{r.tx_ref && <small>{r.tx_ref}</small>}</>, formatMoney(r.amount, r.currency), r.category, r.project, r.money, r.file_id && <a href={`/api/fichiers/${r.file_id}?voir`} target="_blank">Voir</a>,
-        r.cancelled ? <Badge status="cancelled">Annulée</Badge> : !r.donation && write && <details className="mini"><summary>Annuler</summary><ActionForm action={reverseEntry.bind(null, r.entry_id)} submit="Annuler la recette" button="btn btn-orange btn-sm"><Field label="Motif" name="reason" required /></ActionForm></details>] }))} />
+        r.cancelled ? <Badge status="cancelled">Annulée</Badge> : !r.donation && write && <details className="mini"><summary>Annuler</summary><ActionForm action={reverseEntry.bind(null, r.entry_id)} submit="Demander l'annulation" button="btn btn-orange btn-sm"><Field label="Motif" name="reason" required /></ActionForm></details>] }))} />
       <Pages path="/gestion/recettes" params={p} page={page} total={count!.n} /></>
   );
 }
