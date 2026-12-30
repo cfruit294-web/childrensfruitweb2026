@@ -21,7 +21,7 @@ export default async function Page() {
   const upcoming = videos.filter((v) => v.live === "upcoming");
   const others = videos.filter((v) => v.live === "none").slice(0, 6);
   return (
-    <div className="dark section">
+    <div className="live section">
       <div className="container">
         <Breadcrumb items={[{ name: "Accueil", href: "/" }, { name: "Web TV", href: "/webtv" }, { name: "Live", href: "/live" }]} />
         <h1>{live ? live.title : "Live"}</h1>
