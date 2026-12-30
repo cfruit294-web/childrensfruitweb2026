@@ -1,8 +1,8 @@
 [
   {
-    "name": "Papa Rancy Kaizer",
+    "name": "Rancy Kaizer",
     "role": "Fondateur",
-    "photo": "",
+    "photo": "/equipe/rancy-kaizer.webp",
     "bio": "",
     "links": []
   },
@@ -21,9 +21,16 @@
     "links": []
   },
   {
-    "name": "Frère Kingsley",
-    "role": "Chef de la production, photographe",
-    "photo": "",
+    "name": "Moses Zegbah Zimay",
+    "role": "Administrateur",
+    "photo": "/equipe/moses-zimay.webp",
+    "bio": "",
+    "links": []
+  },
+  {
+    "name": "Kingsley Asher",
+    "role": "Directeur de production",
+    "photo": "/equipe/kingsley-asher.webp",
     "bio": "",
     "links": []
   }
