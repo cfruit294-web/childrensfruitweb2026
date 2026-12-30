@@ -14,6 +14,10 @@ def _start_scheduler():
     import os
     import sys
 
+    # Vercel : la synchronisation passe par « schedules » dans vercel.json
+    if os.environ.get('VERCEL'):
+        return
+
     args = ' '.join(sys.argv)
 
     # Start only in runserver (dev) or gunicorn/uvicorn — never in

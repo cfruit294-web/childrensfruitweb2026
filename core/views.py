@@ -69,6 +69,7 @@ def _validate_video(f):
     ext = ('.' + name.rsplit('.', 1)[-1]).lower() if '.' in name else ''
     return ext in _ALLOWED_VIDEO_EXTS
 
+from .storage import DirectUpload, UploadError, resolve_upload
 from .models import (
     VideoContent, KPI, Testimonial, VolunteerTask,
     FundingProject, PartnershipRequest, Casting, ActivityReport,
@@ -256,6 +257,12 @@ def _serialize_msg(m, request):
     }
 
 
+def _uploaded(request, field, kind):
+    """Fichier reçu par Django, ou déjà envoyé directement à Cloudinary."""
+    token = request.POST.get(f'{field}__direct')
+    return resolve_upload(request.user, kind, token) if token else request.FILES.get(field)
+
+
 class CommunityMessageView(LoginRequiredMixin, View):
     login_url = '/accounts/login/'
 
@@ -267,15 +274,22 @@ class CommunityMessageView(LoginRequiredMixin, View):
         return JsonResponse({'messages': [_serialize_msg(m, request) for m in qs[:100]]})
 
     def post(self, request):
+        try:
+            return self._create(request)
+        except UploadError as exc:
+            return JsonResponse({'error': str(exc)}, status=400)
+
+    def _create(self, request):
         msg_type = request.POST.get('msg_type', 'text')
         request.user.last_seen = timezone.now()
         request.user.save(update_fields=['last_seen'])
 
         if msg_type == 'image':
-            img = request.FILES.get('image')
+            img = _uploaded(request, 'image', 'image')
             if not img:
                 return JsonResponse({'error': 'Aucune image'}, status=400)
-            if not _validate_image(img):
+            # Envoi direct : le format est déjà contrôlé par Cloudinary
+            if not isinstance(img, DirectUpload) and not _validate_image(img):
                 return JsonResponse({'error': 'Format image non autorisé'}, status=400)
             if img.size > 8 * 1024 * 1024:
                 return JsonResponse({'error': 'Image trop grande (max 8 Mo)'}, status=400)
@@ -288,7 +302,7 @@ class CommunityMessageView(LoginRequiredMixin, View):
             msg = CommunityMessage.objects.create(user=request.user, msg_type='sticker', sticker_url=sticker_url)
 
         elif msg_type == 'voice':
-            voice = request.FILES.get('voice')
+            voice = _uploaded(request, 'voice', 'voice')
             if not voice:
                 return JsonResponse({'error': 'Aucun fichier vocal'}, status=400)
             if voice.size > 10 * 1024 * 1024:
@@ -297,7 +311,7 @@ class CommunityMessageView(LoginRequiredMixin, View):
 
         elif msg_type == 'video':
             video_url  = request.POST.get('video_url', '').strip()
-            video_file = request.FILES.get('video_file')
+            video_file = _uploaded(request, 'video_file', 'video')
             if not video_url and not video_file:
                 return JsonResponse({'error': 'Aucune vidéo fournie'}, status=400)
             if video_file and not _validate_video(video_file):
@@ -310,7 +324,7 @@ class CommunityMessageView(LoginRequiredMixin, View):
             msg = CommunityMessage.objects.create(user=request.user, **kw)
 
         elif msg_type == 'document':
-            doc = request.FILES.get('document')
+            doc = _uploaded(request, 'document', 'document')
             if not doc:
                 return JsonResponse({'error': 'Aucun document'}, status=400)
             if not _validate_doc(doc):

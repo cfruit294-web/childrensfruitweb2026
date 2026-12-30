@@ -1,7 +1,17 @@
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 from decouple import config, Csv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Variable définie automatiquement par Vercel (build et exécution)
+ON_VERCEL = bool(os.environ.get('VERCEL'))
+if ON_VERCEL:
+    _missing = [v for v in ('SECRET_KEY', 'DATABASE_URL') if not os.environ.get(v)]
+    if _missing:
+        raise ImproperlyConfigured(f"Variables à ajouter dans Vercel : {', '.join(_missing)}")
 
 # ── Sécurité ───────────────────────────────────────────────────
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-changeme-in-production')
@@ -18,6 +28,15 @@ _RENDER_DOMAIN = config('RENDER_EXTERNAL_HOSTNAME', default='')
 if _RENDER_DOMAIN and _RENDER_DOMAIN not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(_RENDER_DOMAIN)
 
+# Domaines Vercel : production, branche et déploiement
+_VERCEL_DOMAINS = []
+if ON_VERCEL:
+    _VERCEL_DOMAINS = sorted({'childrensfruitweb2026.vercel.app'} | {
+        os.environ[v] for v in ('VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL', 'VERCEL_URL')
+        if os.environ.get(v)
+    })
+    ALLOWED_HOSTS += [d for d in _VERCEL_DOMAINS if d not in ALLOWED_HOSTS]
+
 # CSRF trusted origins (required for HTTPS forms in production)
 CSRF_TRUSTED_ORIGINS = [
     'https://childrensfruit.org',
@@ -27,6 +46,7 @@ if _RAILWAY_DOMAIN:
     CSRF_TRUSTED_ORIGINS.append(f'https://{_RAILWAY_DOMAIN}')
 if _RENDER_DOMAIN:
     CSRF_TRUSTED_ORIGINS.append(f'https://{_RENDER_DOMAIN}')
+CSRF_TRUSTED_ORIGINS += [f'https://{d}' for d in _VERCEL_DOMAINS]
 
 # ── Applications ──────────────────────────────────────────────
 INSTALLED_APPS = [
@@ -84,6 +104,13 @@ _DATABASE_URL = config('DATABASE_URL', default='')
 if _DATABASE_URL:
     # Railway / PostgreSQL
     DATABASES = {'default': _dj_db.parse(_DATABASE_URL, conn_max_age=600)}
+    if ON_VERCEL:
+        # Connexions courtes et compatibles avec un pooler (Neon / PgBouncer)
+        DATABASES['default'].update({
+            'CONN_MAX_AGE': 60,
+            'CONN_HEALTH_CHECKS': True,
+            'DISABLE_SERVER_SIDE_CURSORS': True,
+        })
 else:
     # Développement local SQLite
     DATABASES = {
@@ -118,6 +145,8 @@ AXES_COOLOFF_TIME      = 1          # débloqué après 1 heure
 AXES_LOCKOUT_CALLABLE  = 'core.views.axes_lockout_response'
 AXES_RESET_ON_SUCCESS  = True
 AXES_ENABLE_ADMIN      = True
+if ON_VERCEL:
+    AXES_CLIENT_IP_CALLABLE = 'core.vercel_views.vercel_client_ip'
 
 # ── Internationalisation ───────────────────────────────────────
 LANGUAGE_CODE = 'fr'
@@ -153,7 +182,7 @@ STORAGES = {
     'default': {
         # Cloudinary en production si configuré, FileSystem en local
         'BACKEND': (
-            'cloudinary_storage.storage.MediaCloudinaryStorage'
+            'core.storage.AutoCloudinaryStorage'
             if _CLOUDINARY_NAME else
             'django.core.files.storage.FileSystemStorage'
         ),

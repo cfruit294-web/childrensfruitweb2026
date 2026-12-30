@@ -2,6 +2,14 @@
 venv/
 env/
 .env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Sauvegardes de la base (données personnelles)
+backups/
 
 # Python
 __pycache__/

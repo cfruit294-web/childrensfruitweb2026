@@ -1,8 +1,10 @@
 from django.urls import path
-from . import views
+from . import vercel_views, views
 
 urlpatterns = [
     path('health/', views.health_check, name='health_check'),
+    path('uploads/signature/', vercel_views.UploadSignatureView.as_view(), name='upload_signature'),
+    path('api/cron/sync-youtube/', vercel_views.cron_sync_youtube, name='cron_sync_youtube'),
     path('', views.HomeView.as_view(), name='home'),
 
     # WebTV

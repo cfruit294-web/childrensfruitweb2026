@@ -1,8 +1,11 @@
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.widgets import AdminFileWidget
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import SuspiciousOperation
 from django.utils.html import format_html, mark_safe
 
+from .storage import UploadError, resolve_upload
 from .models import (
     CustomUser, VideoContent, KPI, Testimonial,
     VolunteerTask, PartnershipRequest, FundingProject,
@@ -14,6 +17,39 @@ from .models import (
     Quiz, QuizQuestion, QuizChoice, QuizAttempt, QuizAnswer, Certificate,
     NewsletterSubscriber,
 )
+
+
+class DirectUploadWidget(AdminFileWidget):
+    """Champ fichier : au-delà de 4 Mo, envoi direct à Cloudinary."""
+
+    class Media:
+        js = ('core/js/direct-upload.js',)
+
+    def __init__(self, kind, user=None):
+        super().__init__(attrs={'data-direct-upload': kind})
+        self.kind, self.user = kind, user
+
+    def value_from_datadict(self, data, files, name):
+        token = data.get(f'{name}__direct')
+        if token:
+            try:
+                return resolve_upload(self.user, self.kind, token)
+            except UploadError as exc:
+                raise SuspiciousOperation(str(exc))
+        return super().value_from_datadict(data, files, name)
+
+    def value_omitted_from_data(self, data, files, name):
+        return f'{name}__direct' not in data and super().value_omitted_from_data(data, files, name)
+
+
+class DirectUploadMixin:
+    direct_upload = {}   # champ → type d'envoi (core.storage.UPLOAD_KINDS)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        kind = self.direct_upload.get(db_field.name)
+        if kind:
+            kwargs['widget'] = DirectUploadWidget(kind, request.user)
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
 
 class VideoContentAdminForm(forms.ModelForm):
@@ -136,7 +172,8 @@ class PhoneVerificationCodeAdmin(admin.ModelAdmin):
 
 
 @admin.register(VideoContent)
-class VideoContentAdmin(admin.ModelAdmin):
+class VideoContentAdmin(DirectUploadMixin, admin.ModelAdmin):
+    direct_upload = {'video_file': 'webtv'}
     form = VideoContentAdminForm
     save_on_top = True
     list_display = ('title', 'category', 'video_type_badge', 'login_required', 'is_featured', 'created_at')
@@ -292,7 +329,8 @@ class FundingProjectAdmin(admin.ModelAdmin):
 
 
 @admin.register(ActivityReport)
-class ActivityReportAdmin(admin.ModelAdmin):
+class ActivityReportAdmin(DirectUploadMixin, admin.ModelAdmin):
+    direct_upload = {'report_file': 'report'}
     list_display = ('title', 'created_at')
 
 
@@ -395,7 +433,8 @@ class QuizQuestionInline(admin.StackedInline):
     show_change_link = True
 
 
-class CourseResourceInline(admin.TabularInline):
+class CourseResourceInline(DirectUploadMixin, admin.TabularInline):
+    direct_upload = {'file': 'course_resource'}
     model = CourseResource
     extra = 1
     fields = ('title', 'resource_type', 'file', 'video_url', 'order')
@@ -435,7 +474,8 @@ class StudyCourseAdmin(admin.ModelAdmin):
 
 
 @admin.register(CourseResource)
-class CourseResourceAdmin(admin.ModelAdmin):
+class CourseResourceAdmin(DirectUploadMixin, admin.ModelAdmin):
+    direct_upload = {'file': 'course_resource'}
     list_display  = ('title', 'course', 'resource_type', 'order', 'has_quiz')
     list_filter   = ('resource_type', 'course')
     search_fields = ('title', 'course__title')

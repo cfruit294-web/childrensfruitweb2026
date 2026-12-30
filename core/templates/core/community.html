@@ -1038,6 +1038,7 @@ body { background: #0d1117; }
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'core/js/direct-upload.js' %}"></script>
 <script>
 const CSRF     = '{{ csrf_token }}';
 const ME       = '{{ user.username }}';
@@ -1279,8 +1280,29 @@ function poll() {
 }
 setInterval(poll, 3000);
 
+/* ── Gros fichiers : envoi direct à Cloudinary (limite Vercel) ── */
+const UPLOAD_KINDS = {image:'image', voice:'voice', video_file:'video', document:'document'};
+async function postMsg(fd, optimisticHTML) {
+  for (const [field, kind] of Object.entries(UPLOAD_KINDS)) {
+    const file = fd.get(field);
+    if (!file) continue;
+    const bar = document.getElementById('uploadProgressBar');
+    const prog = document.getElementById('uploadProgress');
+    try {
+      const token = await DirectUpload.send(file, kind, CSRF, p => {
+        bar.style.display='block'; prog.style.width=Math.round(p*100)+'%';
+      });
+      if (token) { fd.delete(field); fd.append(field+'__direct', token); }
+    } catch (e) {
+      bar.style.display='none'; prog.style.width='0';
+      toast(e.message, 'err'); return;
+    }
+  }
+  sendMsg(fd, optimisticHTML);
+}
+
 /* ── Post (XHR for progress) ── */
-function postMsg(fd, optimisticHTML) {
+function sendMsg(fd, optimisticHTML) {
   if(optimisticHTML){
     const empty=document.getElementById('emptyChat');
     if(empty) empty.remove();
