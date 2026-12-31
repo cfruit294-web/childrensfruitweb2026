@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { JsonLd } from "@/components/blog/breadcrumb";
 import { ContinueWatching } from "@/components/video/continue-watching";
 import { SeriesCard } from "@/components/video/series-card";
 import { VideoCard } from "@/components/video/video-card";
@@ -9,6 +10,8 @@ import { VideoSection } from "@/components/video/video-section";
 import { getCatalog } from "@/lib/catalog";
 import { CATEGORIES, isCategory, type VideoItem } from "@/lib/video";
 import { pageMeta } from "@/lib/seo";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { ORG } from "@/lib/structured";
 import { Explore } from "@/components/explore";
 
 export const revalidate = 600;
@@ -34,6 +37,7 @@ export default async function Page() {
 
   return (
     <>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "CollectionPage", name: `Web TV ${SITE_NAME}`, url: `${SITE_URL}/webtv`, inLanguage: "fr", isAccessibleForFree: true, publisher: { "@type": "NGO", ...ORG, name: SITE_NAME, url: SITE_URL }, mainEntity: { "@type": "ItemList", itemListElement: videos.slice(0, 12).map((v, i) => ({ "@type": "ListItem", position: i + 1, name: v.title, url: SITE_URL + v.href })) } }} />
       <h1 className="sr">Web TV Children&apos;s Fruit</h1>
       <div className="tv-cols">
         <div className="tv-col">

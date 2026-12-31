@@ -13,12 +13,12 @@ import { ProgramsSection } from "@/components/home/programs-section";
 import { ServicesSection } from "@/components/home/services-section";
 import { TeamSection } from "@/components/home/team-section";
 import { VideoShowcase } from "@/components/home/video-showcase";
-import { FACEBOOK_URL, PHONE, SITE_NAME, SITE_URL, TIKTOK_URL, YOUTUBE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { ABOUT as description, ORG, ORGANIZATION } from "@/lib/structured";
 
 export const revalidate = 600;
 
 const title = "Children's Fruit : éducation chrétienne, films et mentorat à Abidjan";
-const description = "Organisation chrétienne à but non lucratif d'Abidjan : enseignements bibliques, films et séries, vacances bibliques, mentorat des jeunes et concerts.";
 export const metadata: Metadata = {
   title: { absolute: title },
   description,
@@ -30,14 +30,9 @@ export const metadata: Metadata = {
 const DATA = {
   "@context": "https://schema.org",
   "@graph": [
+    ORGANIZATION,
     {
-      "@type": "NGO", "@id": `${SITE_URL}/#organisation`, name: SITE_NAME, url: SITE_URL, description,
-      logo: `${SITE_URL}/logo.webp`, image: `${SITE_URL}/accueil/partage.jpg`, slogan: "Porte ta croix et suis-moi", telephone: PHONE,
-      address: { "@type": "PostalAddress", streetAddress: "Riviera", addressLocality: "Abidjan", addressCountry: "CI" },
-      sameAs: [YOUTUBE_URL, FACEBOOK_URL, TIKTOK_URL],
-    },
-    {
-      "@type": "WebSite", "@id": `${SITE_URL}/#site`, name: SITE_NAME, url: SITE_URL, inLanguage: "fr", publisher: { "@id": `${SITE_URL}/#organisation` },
+      "@type": "WebSite", "@id": `${SITE_URL}/#site`, name: SITE_NAME, url: SITE_URL, inLanguage: "fr", publisher: ORG,
       potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/webtv/videos?q={search_term_string}`, "query-input": "required name=search_term_string" },
     },
   ],

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Breadcrumb } from "@/components/blog/breadcrumb";
+import { Breadcrumb, JsonLd } from "@/components/blog/breadcrumb";
 import { MissionPillars } from "@/components/home/mission-pillars";
 import { TeamSection } from "@/components/home/team-section";
 import { pageMeta } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
+import { ORGANIZATION } from "@/lib/structured";
 import { Explore } from "@/components/explore";
 
 export const metadata: Metadata = pageMeta({
@@ -16,6 +18,7 @@ export const metadata: Metadata = pageMeta({
 export default function Page() {
   return (
     <>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "AboutPage", name: "Qui sommes-nous ?", url: `${SITE_URL}/a-propos`, inLanguage: "fr", mainEntity: ORGANIZATION }} />
       <header className="h-page navy"><div className="container"><h1>À propos de Children&apos;s Fruit</h1><Breadcrumb items={[{ name: "Accueil", href: "/" }, { name: "À propos", href: "/a-propos" }]} /></div></header>
       <section className="section">
         <div className="container split">

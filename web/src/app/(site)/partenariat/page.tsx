@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Breadcrumb } from "@/components/blog/breadcrumb";
+import { Breadcrumb, JsonLd } from "@/components/blog/breadcrumb";
 import { ContactForm } from "@/components/contact-form";
-import { PHONE } from "@/lib/site";
+import { PHONE, SITE_URL } from "@/lib/site";
+import { ORGANIZATION } from "@/lib/structured";
 import { pageMeta } from "@/lib/seo";
 import { Explore } from "@/components/explore";
 
@@ -15,6 +16,7 @@ export const metadata: Metadata = pageMeta({
 export default function Page() {
   return (
     <>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "ContactPage", name: "Contact", url: `${SITE_URL}/partenariat`, inLanguage: "fr", mainEntity: ORGANIZATION }} />
       <header className="h-page navy"><div className="container"><h1>Construisons ensemble</h1><p>Une question, une idée, un partenariat ? Parlons-en.</p><Breadcrumb items={[{ name: "Accueil", href: "/" }, { name: "Contact", href: "/partenariat" }]} /></div></header>
       <section className="container section join">
         <h2>Devenir bénévole ou partenaire</h2>
