@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { speak } from "@/lib/lang";
+import { useLang } from "@/components/lang";
+import Link from "@/components/link";
 import { useId, useRef } from "react";
 import { Icon } from "@/components/video/icon";
 import { share } from "@/components/video/share";
@@ -9,6 +11,7 @@ import { removeFromHistory, toggleFavorite, useLibrary } from "@/lib/library";
 type Props = { id: string; title: string; href: string; series: { title: string; href: string } | null };
 
 export function CardMenu({ id, title, href, series }: Props) {
+  const lang = useLang(), say = speak(lang);
   const lib = useLibrary();
   const menuId = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -27,12 +30,12 @@ export function CardMenu({ id, title, href, series }: Props) {
 
   return (
     <>
-      <button ref={button} type="button" className="vmore" popoverTarget={menuId} onClick={place} aria-label={`Options : ${title}`}><Icon name="more" /></button>
+      <button ref={button} type="button" className="vmore" popoverTarget={menuId} onClick={place} aria-label={say(`Options : ${title}`, `Options: ${title}`)}><Icon name="more" /></button>
       <div ref={menu} id={menuId} popover="auto" className="vmenu">
-        <button type="button" onClick={() => { toggleFavorite(id); close(); }}><Icon name="heart" filled={favorite} />{favorite ? "Retirer des favoris" : "Ajouter aux favoris"}</button>
-        <button type="button" onClick={() => { close(); share(title, href); }}><Icon name="share" />Partager</button>
-        {series && <Link href={series.href} onClick={close}><Icon name="series" />Voir la série</Link>}
-        {lib?.history.some((h) => h.id === id) && <button type="button" onClick={() => { close(); removeFromHistory(id); }}><Icon name="close" />Retirer de l&apos;historique</button>}
+        <button type="button" onClick={() => { toggleFavorite(id); close(); }}><Icon name="heart" filled={favorite} />{favorite ? say("Retirer des favoris", "Remove from favourites") : say("Ajouter aux favoris", "Add to favourites")}</button>
+        <button type="button" onClick={() => { close(); share(title, href, lang); }}><Icon name="share" />{say("Partager", "Share")}</button>
+        {series && <Link href={series.href} onClick={close}><Icon name="series" />{say("Voir la série", "See the series")}</Link>}
+        {lib?.history.some((h) => h.id === id) && <button type="button" onClick={() => { close(); removeFromHistory(id); }}><Icon name="close" />{say("Retirer de l'historique", "Remove from history")}</button>}
       </div>
     </>
   );

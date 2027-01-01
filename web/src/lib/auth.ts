@@ -6,7 +6,10 @@ import { cache } from "react";
 import { hasDb, one, q, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { weakPassword } from "@/lib/password-rules";
-import { can, isStaff, type Permission, type User } from "@/lib/permissions";
+import { to } from "@/lib/lang";
+import { getLang, inAdmin } from "@/lib/lang-server";
+import { adminOpen, visitorIp } from "@/lib/place";
+import { can, FUNCTIONS_SQL, isStaff, needsTwofa, STAFF_SQL, type Permission, type User } from "@/lib/permissions";
 
 /** En ligne, le préfixe __Host- interdit à un autre site ou sous-domaine de poser ce cookie à notre place. */
 export const isLocal = async () => /^(localhost|127\.0\.0\.1)(:|$)/.test((await headers()).get("host") ?? "");
@@ -61,8 +64,7 @@ export function readTracking(token: string): string | null {
 }
 
 export async function clientIp(): Promise<string> {
-  const h = await headers();
-  return (h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0] ?? "local").trim();
+  return visitorIp(await headers());
 }
 
 /** Limite d'essais, comptée dans la base. */
@@ -91,23 +93,31 @@ export async function closeSession() {
   if (token) await q("delete from sessions where token_hash = $1", [sha256(token)]);
   jar.set(name, "", { httpOnly: true, sameSite: "lax", secure: !(await isLocal()), path: "/", maxAge: 0 });
 }
+/** Garde la session en cours et ferme les autres. */
+export async function closeOtherSessions(userId: number, run: Q) {
+  const token = (await cookies()).get(await cookieName(COOKIE))?.value ?? "";
+  await run("delete from sessions where user_id = $1 and token_hash <> $2", [userId, sha256(token)]);
+}
 export const closeAllSessions = (userId: number, run: Q = q) => run("delete from sessions where user_id = $1", [userId]);
 
 export const getUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(await cookieName(COOKIE))?.value;
   if (!token || !hasDb()) return null;
   const row = await one<User & { stale: boolean }>(
-    "select u.id, u.email, u.name, u.role, u.can_verify, u.phone, u.country, u.city, u.approved_at is not null approved, u.email_verified_at is not null verified, u.totp_enabled_at is not null twofa, u.access, s.seen_at < now() - interval '2 minutes' stale from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now() and u.active and (u.role in ('partner','volunteer') or s.seen_at > now() - $2::int * interval '1 minute')",
+    `select u.id, u.email, u.name, u.role, ${FUNCTIONS_SQL}, u.can_verify, u.phone, u.country, u.city, u.approved_at is not null approved, u.email_verified_at is not null verified, u.totp_enabled_at is not null twofa, u.access, u.lang, s.seen_at < now() - interval '2 minutes' stale from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now() and u.active and (u.role not in ${STAFF_SQL} or s.seen_at > now() - $2::int * interval '1 minute')`,
     [sha256(token), IDLE],
   );
-  if (!row) return null;
+  if (!row || (isStaff(row) && !adminOpen(await headers()))) return null; // une session d'équipe volée ne sert à rien depuis un autre pays
   const { stale, ...user } = row;
   if (stale) await q("update sessions set seen_at = now() where token_hash = $1", [sha256(token)]);
   return user;
 });
+/** Première connexion de l'équipe : activer la double authentification avant d'entrer. */
+export const TWOFA_SETUP = "/gestion/connexion/securite";
 export async function requireUser(): Promise<User> {
   const user = await getUser();
-  if (!user) redirect("/connexion");
+  if (!user) redirect((await inAdmin()) ? "/gestion/connexion" : to(await getLang(), "/connexion"));
+  if (needsTwofa(user) && (await inAdmin())) redirect(TWOFA_SETUP);
   return user;
 }
 /** Pour les pages : sans le droit demandé, la page n'existe pas. */

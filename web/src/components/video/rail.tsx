@@ -1,10 +1,12 @@
 "use client";
 
+import { useSay } from "@/components/lang";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/video/icon";
 
 /** Rangée défilante : doigt, molette, clavier ou flèches. */
 export function Rail({ label, children }: { label: string; children: ReactNode }) {
+  const say = useSay();
   const track = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: true, end: true });
 
@@ -26,8 +28,8 @@ export function Rail({ label, children }: { label: string; children: ReactNode }
       <div className="rail-track" ref={track}>{children}</div>
       {!(edge.start && edge.end) && (
         <>
-          <button type="button" className="rail-btn rail-prev" disabled={edge.start} onClick={() => move(-1)} aria-label={`${label} : précédentes`}><Icon name="left" /></button>
-          <button type="button" className="rail-btn rail-next" disabled={edge.end} onClick={() => move(1)} aria-label={`${label} : suivantes`}><Icon name="right" /></button>
+          <button type="button" className="rail-btn rail-prev" disabled={edge.start} onClick={() => move(-1)} aria-label={say(`${label} : précédentes`, `${label}: previous`)}><Icon name="left" /></button>
+          <button type="button" className="rail-btn rail-next" disabled={edge.end} onClick={() => move(1)} aria-label={say(`${label} : suivantes`, `${label}: next`)}><Icon name="right" /></button>
         </>
       )}
     </div>

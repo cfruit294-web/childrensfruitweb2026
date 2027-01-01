@@ -1,9 +1,9 @@
 /** Montants en plus petite unité (1500 = 1 500 FCFA, ou 15,00 €). Partagé avec le navigateur. */
 export const decimalsOf = (currency: string) => (["XOF", "XAF", "GNF", "JPY", "RWF"].includes(currency) ? 0 : 2);
 
-export function formatMoney(minor: number, currency: string): string {
+export function formatMoney(minor: number, currency: string, lang = "fr"): string {
   const d = decimalsOf(currency);
-  const n = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).format((minor || 0) / 10 ** d); // jamais « -0 »
+  const n = new Intl.NumberFormat(lang === "en" ? "en-GB" : "fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).format((minor || 0) / 10 ** d); // jamais « -0 »
   return `${n} ${currency === "XOF" ? "FCFA" : currency === "EUR" ? "€" : currency}`;
 }
 

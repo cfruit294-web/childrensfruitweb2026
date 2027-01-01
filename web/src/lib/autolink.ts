@@ -19,6 +19,9 @@ const RULES: Record<"fr" | "en", Rule[]> = {
     [`praise and worship|worship concerts?`, "/programmes#concerts-et-evenements"],
     [`Children${A}s Fruit youth|young people of Children${A}s Fruit`, "/programmes#mentorat-des-jeunes"],
     [`Children${A}s Fruit team`, "/a-propos"],
+    [`Bible teachings?|Christian education`, "/webtv/categorie/enseignements"],
+    [`youth mentoring|mentorship`, "/programmes#mentorat-des-jeunes"],
+    [`our films|Christian films?`, "/webtv/categorie/films"],
   ],
 };
 const MAX = 4;

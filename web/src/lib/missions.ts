@@ -68,7 +68,7 @@ export async function withdraw(run: Q, user: User, id: number, reason: string, b
   if (c.status === "validated" || c.status === "withdrawn" || (!byStaff && c.status !== "committed")) throw new UserError("Cet engagement ne peut plus être retiré.");
   await run("update commitments set status = 'withdrawn', feedback = $2 where id = $1", [id, reason]);
   await audit(run, user, byStaff ? "Engagement retiré par l'équipe" : "Engagement abandonné", "commitment", id, { status: c.status }, { status: "withdrawn", reason });
-  if (byStaff) await notifyMember(run, { id: c.user_id, email: c.email }, { title: "Votre engagement a été retiré", body: `${mission.title} : ${reason}`, link: "/espace/missions" });
+  if (byStaff) await notifyMember(run, { id: c.user_id, email: c.email }, (say) => ({ title: say("Votre engagement a été retiré", "Your commitment has been removed"), body: `${mission.title}${say(" : ", ": ")}${reason}`, link: "/espace/missions" }));
   else await notifyStaff(run, "missions.manage", { title: "Une personne ne peut plus faire sa mission", body: `${user.name}, ${mission.title} : ${reason}`, link: `/gestion/missions/${mission.id}` });
 }
 export async function review(run: Q, user: User, id: number, accepted: boolean, f: Form) {
@@ -78,13 +78,13 @@ export async function review(run: Q, user: User, id: number, accepted: boolean, 
   if (accepted) await run("update commitments set status = 'validated', feedback = $2, validated_by = $3, validated_at = now() where id = $1", [id, feedback, user.id]);
   else await run("update commitments set status = 'committed', feedback = $2, submitted_at = null where id = $1", [id, feedback]);
   await audit(run, user, accepted ? "Mission validée" : "Mission à compléter", "commitment", id, { status: c.status }, { status: accepted ? "validated" : "committed", feedback });
-  await notifyMember(run, { id: c.user_id, email: c.email }, { title: accepted ? "Merci ! Votre mission est validée" : "Votre mission est à compléter", body: [mission.title, feedback].filter(Boolean).join(" : "), link: `/espace/missions/${mission.id}` });
+  await notifyMember(run, { id: c.user_id, email: c.email }, (say) => ({ title: accepted ? say("Merci ! Votre mission est validée", "Thank you! Your mission is approved") : say("Votre mission est à compléter", "Your mission needs more work"), body: [mission.title, feedback].filter(Boolean).join(say(" : ", ": ")), link: `/espace/missions/${mission.id}` }));
 }
 export async function remind(run: Q, user: User, id: number) {
   const { mission, c } = await lockCommitment(run, id, null);
   if (c.status !== "committed") throw new UserError("Cette mission n'est plus en cours.");
   if (await one("select 1 from audit_logs where record_type = 'commitment' and record_id = $1 and action = 'Rappel envoyé' and created_at > now() - interval '12 hours'", [String(id)], run)) throw new UserError("Un rappel est déjà parti dans les 12 dernières heures.");
-  await notifyMember(run, { id: c.user_id, email: c.email }, { title: "Rappel de votre mission", body: `${mission.title}, à terminer avant le ${formatDate(c.promised_on)}.`, link: `/espace/missions/${mission.id}` });
+  await notifyMember(run, { id: c.user_id, email: c.email }, (say, l) => ({ title: say("Rappel de votre mission", "Reminder of your mission"), body: `${mission.title}, ${say("à terminer avant le", "to be finished by")} ${formatDate(c.promised_on, l)}.`, link: `/espace/missions/${mission.id}` }));
   await audit(run, user, "Rappel envoyé", "commitment", id);
 }
 
@@ -114,10 +114,10 @@ export async function setMissionStatus(run: Q, user: User, id: number, status: M
   if (status === "open" && m.due_on < today()) throw new UserError("La date limite est passée : changez-la d'abord.");
   await run("update missions set status = $2::text, published_at = case when $2::text = 'open' then coalesce(published_at, now()) else published_at end where id = $1", [id, status]);
   await audit(run, user, { draft: "Mission remise en brouillon", open: "Mission publiée", closed: "Mission fermée", cancelled: "Mission annulée" }[status], "mission", id, { status: m.status }, { status });
-  if (status === "open" && m.status === "draft") for (const u of await membersWith(run, "missions")) await notifyMember(run, u, { title: "Nouvelle mission", body: `${m.title}, à faire avant le ${formatDate(m.due_on)}.`, link: `/espace/missions/${id}` });
+  if (status === "open" && m.status === "draft") for (const u of await membersWith(run, "missions")) await notifyMember(run, u, (say, l) => ({ title: say("Nouvelle mission", "New mission"), body: `${m.title}, ${say("à faire avant le", "to be done by")} ${formatDate(m.due_on, l)}.`, link: `/espace/missions/${id}` }));
   if (status === "cancelled") {
     const people = await run<{ id: number; email: string }>("select u.id, u.email from commitments c join users u on u.id = c.user_id where c.mission_id = $1 and c.status in ('committed','submitted')", [id]);
     await run("update commitments set status = 'withdrawn', feedback = 'Mission annulée par l''équipe' where mission_id = $1 and status in ('committed','submitted')", [id]);
-    for (const u of people) await notifyMember(run, u, { title: "Mission annulée", body: `${m.title}. Merci de vous être proposé.`, link: "/espace/missions" });
+    for (const u of people) await notifyMember(run, u, (say) => ({ title: say("Mission annulée", "Mission cancelled"), body: `${m.title}. ${say("Merci de vous être proposé.", "Thank you for offering to help.")}`, link: "/espace/missions" }));
   }
 }

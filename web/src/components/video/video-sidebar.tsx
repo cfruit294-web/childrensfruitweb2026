@@ -1,46 +1,49 @@
 "use client";
 
-import Form from "next/form";
+import type { Say } from "@/lib/lang";
+import { usePath, useSay } from "@/components/lang";
+import Form from "@/components/form";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Header } from "@/components/header";
 import { Icon, type IconName } from "@/components/video/icon";
 import { setSidebar, useLibrary } from "@/lib/library";
 
 type Item = { href: string; label: string; icon: IconName };
-const GROUPS: { title: string; items: Item[] }[] = [
+const groups = (say: Say): { title: string; items: Item[] }[] => [
   { title: "Web TV", items: [
-    { href: "/webtv", label: "Accueil", icon: "home" },
-    { href: "/webtv/decouvrir", label: "Découvrir", icon: "compass" },
-    { href: "/webtv/videos", label: "Toutes les vidéos", icon: "grid" },
+    { href: "/webtv", label: say("Accueil", "Home"), icon: "home" },
+    { href: "/webtv/decouvrir", label: say("Découvrir", "Discover"), icon: "compass" },
+    { href: "/webtv/videos", label: say("Toutes les vidéos", "All videos"), icon: "grid" },
   ] },
-  { title: "Catégories", items: [
+  { title: say("Catégories", "Categories"), items: [
     { href: "/webtv/categorie/films", label: "Films", icon: "film" },
-    { href: "/webtv/series", label: "Séries", icon: "series" },
-    { href: "/webtv/categorie/enseignements", label: "Enseignements", icon: "book" },
-    { href: "/webtv/categorie/enfants", label: "Programmes pour enfants", icon: "child" },
+    { href: "/webtv/series", label: say("Séries", "Series"), icon: "series" },
+    { href: "/webtv/categorie/enseignements", label: say("Enseignements", "Teachings"), icon: "book" },
+    { href: "/webtv/categorie/enfants", label: say("Programmes pour enfants", "Programmes for children"), icon: "child" },
   ] },
-  { title: "Ma sélection", items: [
-    { href: "/webtv/favoris", label: "Favoris", icon: "heart" },
-    { href: "/webtv/historique", label: "Historique", icon: "clock" },
-    { href: "/webtv/abonnements", label: "Mes abonnements", icon: "bell" },
+  { title: say("Ma sélection", "My selection"), items: [
+    { href: "/webtv/favoris", label: say("Favoris", "Favourites"), icon: "heart" },
+    { href: "/webtv/historique", label: say("Historique", "History"), icon: "clock" },
+    { href: "/webtv/abonnements", label: say("Mes abonnements", "Following"), icon: "bell" },
   ] },
 ];
-const TABS: Item[] = [
-  { href: "/webtv", label: "Accueil", icon: "home" },
-  { href: "/webtv/videos", label: "Vidéos", icon: "search" },
-  { href: "/webtv/series", label: "Séries", icon: "series" },
-  { href: "/webtv/favoris", label: "Favoris", icon: "heart" },
+const tabs = (say: Say): Item[] => [
+  { href: "/webtv", label: say("Accueil", "Home"), icon: "home" },
+  { href: "/webtv/videos", label: say("Vidéos", "Videos"), icon: "search" },
+  { href: "/webtv/series", label: say("Séries", "Series"), icon: "series" },
+  { href: "/webtv/favoris", label: say("Favoris", "Favourites"), icon: "heart" },
 ];
 
 function Logo() {
-  return <Link href="/webtv" className="tv-logo" aria-label="Children's Fruit, accueil de la Web TV"><Image src="/logo.webp" alt="" width={154} height={44} priority /></Link>;
+  const say = useSay();
+  return <Link href="/webtv" className="tv-logo" aria-label={say("Children's Fruit, accueil de la Web TV", "Children's Fruit, Web TV home")}><Image src="/logo.webp" alt="" width={154} height={44} priority /></Link>;
 }
 
 export function VideoShell({ children }: { children: ReactNode }) {
-  const path = usePathname();
+  const say = useSay();
+  const path = usePath();
   const mode = useLibrary()?.sidebar ?? "auto";
   const side = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -69,15 +72,15 @@ export function VideoShell({ children }: { children: ReactNode }) {
       <aside className="tv-side" id="tv-menu" ref={side}>
         <div className="tv-side-head">
           <Logo />
-          <button type="button" className="round tv-toggle" aria-label="Réduire ou agrandir le menu" onClick={() => setSidebar(side.current!.offsetWidth > 150 ? "mini" : "full")}><Icon name="menu" /></button>
-          <button type="button" className="round tv-close" aria-label="Fermer le menu" onClick={close}><Icon name="close" /></button>
+          <button type="button" className="round tv-toggle" aria-label={say("Réduire ou agrandir le menu", "Collapse or expand the menu")} onClick={() => setSidebar(side.current!.offsetWidth > 150 ? "mini" : "full")}><Icon name="menu" /></button>
+          <button type="button" className="round tv-close" aria-label={say("Fermer le menu", "Close the menu")} onClick={close}><Icon name="close" /></button>
         </div>
         <Form action="/webtv/videos" className="tv-search" role="search" onSubmit={close}>
           <Icon name="search" />
-          <input type="search" name="q" maxLength={100} placeholder="Rechercher" aria-label="Rechercher une vidéo" />
+          <input type="search" name="q" maxLength={100} placeholder={say("Rechercher", "Search")} aria-label={say("Rechercher une vidéo", "Search for a video")} />
         </Form>
         <nav aria-label="Web TV">
-          {GROUPS.map((g) => (
+          {groups(say).map((g) => (
             <div key={g.title} className="tv-group">
               <p>{g.title}</p>
               <ul>
@@ -96,9 +99,9 @@ export function VideoShell({ children }: { children: ReactNode }) {
         {children}
         <footer className="tv-foot">© Children&apos;s Fruit · <Link href="/partenariat">Contact</Link> · <Link href="/blog">Blog</Link></footer>
       </main>
-      <nav className="tv-tabs" aria-label="Navigation rapide" inert={open}>
-        {TABS.map((i) => <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? "page" : undefined}><Icon name={i.icon} /><span>{i.label}</span></Link>)}
-        <button ref={opener} type="button" aria-expanded={open} aria-controls="tv-menu" onClick={() => setOpen(true)}><Icon name="menu" /><span>Rubriques</span></button>
+      <nav className="tv-tabs" aria-label={say("Navigation rapide", "Quick navigation")} inert={open}>
+        {tabs(say).map((i) => <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? "page" : undefined}><Icon name={i.icon} /><span>{i.label}</span></Link>)}
+        <button ref={opener} type="button" aria-expanded={open} aria-controls="tv-menu" onClick={() => setOpen(true)}><Icon name="menu" /><span>{say("Rubriques", "Sections")}</span></button>
       </nav>
     </div>
     </>

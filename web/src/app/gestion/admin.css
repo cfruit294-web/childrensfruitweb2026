@@ -93,3 +93,27 @@
 .c-photo img, .c-view > img { display: block; width: 100%; max-width: 420px; max-height: 260px; object-fit: cover; border-radius: 8px; margin-bottom: .75rem; }
 .c-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .25rem 1rem; }
 .c-view .prose, .c-view .prose :is(h2, h3) { color: inherit; } .c-view .prose { margin-inline: 0; font-size: 1rem; } .c-title { font-size: 1.4rem; }
+/* Formations */
+.k-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; } .k-row > :first-child { flex: 1 1 220px; min-width: 0; margin: 0; overflow-wrap: anywhere; } .k-row small { display: block; } .k-row h3 { margin: 0; }
+.k-order { display: inline-flex; gap: .35rem; } .k-move { min-height: 36px; padding: .3rem .7rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: .85rem; cursor: pointer; } .k-move:hover { border-color: currentColor; }
+.k-lessons { margin: .75rem 0; padding-left: 1.4rem; } .k-lessons li { padding: .5rem 0; border-top: 1px solid var(--edge); }
+.k-chapter > details, .k-add { margin-top: .75rem; }
+.k-choices { border: 1px solid var(--edge); border-radius: 8px; padding: .75rem 1rem; margin: 0; min-width: 0; } .k-choices > div { display: flex; align-items: center; gap: .75rem; margin: .4rem 0; } .k-choices input[type=text] { flex: 1; min-width: 0; margin: 0; } .k-choices :is([type=radio], [type=checkbox]) { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
+.k-bank { padding: .75rem 0; border-top: 1px solid var(--edge); } .k-bank h3 { margin: 0; }
+.k-share table { min-width: 960px; } .k-share td:nth-child(2) { min-width: 240px; } .k-share td small { display: block; } .k-share td :is(input, select) { margin: 0; min-height: 40px; } .k-share td input { width: 76px; } .k-share td select { min-width: 135px; padding-inline: .6rem 1.6rem; } .k-share td:last-child select { width: 250px; }
+.k-total { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; } .k-total input { max-width: 140px; }
+.adm .g-tabs { margin-bottom: 1rem; }
+
+/* Signature : toujours sur fond clair, même en mode sombre. */
+.cert-sign { max-width: 260px; max-height: 110px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; padding: .5rem; } .adm .panel form + h3 { margin-top: 1.5rem; }
+progress { width: 100%; height: 12px; accent-color: var(--green); }
+.c-view video { width: 100%; max-height: 70vh; background: #000; border-radius: 12px; }
+
+/* Porte de l'administration : connexion, double authentification, mot de passe oublié */
+.adm.a-door { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; min-height: 100dvh; padding: 1.5rem 1rem; background: #14294b; border-top: 6px solid #0e8a4f; }
+.a-door main { width: min(100%, 420px); padding: clamp(1.5rem, 5vw, 2.25rem); background: var(--surface); border-radius: 12px; box-shadow: 0 24px 60px rgb(0 0 0 / .35); }
+.a-door-logo { display: block; width: auto; height: 46px; margin: 0 auto .9rem; } .a-door[data-theme="dark"] .a-door-logo { background: #fff; border-radius: 6px; padding: 3px 8px; }
+.a-door-tag { display: flex; align-items: center; justify-content: center; gap: .45rem; width: fit-content; margin: 0 auto 1.25rem; padding: .3rem .9rem; border-radius: 999px; background: var(--accent-soft); color: var(--link); font-weight: 600; } .a-door-tag .icon { width: 17px; height: 17px; }
+.a-door h1 { margin: 0 0 .4rem; font-size: 1.3rem; text-align: center; } .a-door h1 + p { margin: 0 0 1.25rem; color: var(--muted); text-align: center; }
+.adm.a-door h2 { margin: 0; font-size: 1.1rem; } .adm.a-door form .btn { width: 100%; } .a-door form ~ p { margin: 1.1rem 0 0; text-align: center; }
+.a-door-out { margin: 0; } .adm.a-door .a-door-out a { color: #dfe7f3; }

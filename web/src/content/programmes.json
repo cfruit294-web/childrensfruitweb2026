@@ -2,18 +2,24 @@
   {
     "id": "education-chretienne",
     "category": "Éducation",
+    "categoryEn": "Education",
     "title": "Éducation chrétienne",
+    "titleEn": "Christian education",
     "text": "Un enseignement biblique et un accompagnement spirituel pour les enfants, les adolescents et les adultes.",
+    "textEn": "Bible teaching and spiritual support for children, teenagers and adults.",
     "image": "/blog/concert-2020/prep_02.webp",
     "imageAlt": "Des jeunes écoutent deux responsables devant la croix de l'église",
+    "imageAltEn": "Young people listen to two leaders in front of the church cross",
     "video": "",
     "links": [
       {
         "label": "Voir les enseignements",
+        "labelEn": "Watch the teachings",
         "href": "/webtv/categorie/enseignements"
       },
       {
         "label": "Suivre les directs",
+        "labelEn": "Follow the live streams",
         "href": "/live"
       }
     ]
@@ -21,18 +27,24 @@
   {
     "id": "vacances-bibliques",
     "category": "Enfants et jeunes",
+    "categoryEn": "Children and youth",
     "title": "Vacances bibliques",
+    "titleEn": "Holiday Bible camps",
     "text": "Des activités éducatives pendant les vacances, centrées sur la Parole de Dieu et le développement de chacun.",
+    "textEn": "Educational activities during the holidays, centred on the Word of God and on each person's development.",
     "image": "/blog/concert-2020/prep_03.webp",
     "imageAlt": "Des jeunes se prennent en photo dans l'église pendant les vacances bibliques",
+    "imageAltEn": "Young people take a photo in the church during the holiday Bible camp",
     "video": "",
     "links": [
       {
         "label": "Lire le récit de 2019",
+        "labelEn": "Read the 2019 story",
         "href": "/blog/concert-childrens-fruit-2020"
       },
       {
         "label": "Voir les vidéos pour enfants",
+        "labelEn": "Watch the videos for children",
         "href": "/webtv/categorie/enfants"
       }
     ]
@@ -40,18 +52,24 @@
   {
     "id": "films-et-productions",
     "category": "Audiovisuel",
+    "categoryEn": "Film and media",
     "title": "Films et productions chrétiennes",
+    "titleEn": "Christian films and productions",
     "text": "Des films et des séries qui portent une leçon de vie et donnent envie de changer.",
+    "textEn": "Films and series that carry a life lesson and make people want to change.",
     "image": "",
     "imageAlt": "Scène du film Légèreté d'esprit",
+    "imageAltEn": "Scene from the film Légèreté d'esprit",
     "video": "b38XSJkNaNU",
     "links": [
       {
         "label": "Voir les films",
+        "labelEn": "Watch the films",
         "href": "/webtv/categorie/films"
       },
       {
         "label": "Voir les séries",
+        "labelEn": "Watch the series",
         "href": "/webtv/series"
       }
     ]
@@ -59,18 +77,24 @@
   {
     "id": "mentorat-des-jeunes",
     "category": "Jeunesse",
+    "categoryEn": "Youth",
     "title": "Mentorat des jeunes",
+    "titleEn": "Youth mentoring",
     "text": "Nous encourageons les jeunes à cultiver de bonnes valeurs, le sens des responsabilités, la discipline et le leadership.",
+    "textEn": "We encourage young people to develop good values, a sense of responsibility, discipline and leadership.",
     "image": "",
     "imageAlt": "Quatre jeunes discutent assis sous un arbre",
+    "imageAltEn": "Four young people talk, sitting under a tree",
     "video": "fGjgTLVM5VE",
     "links": [
       {
         "label": "Voir les vidéos jeunesse",
+        "labelEn": "Watch the youth videos",
         "href": "/webtv/categorie/jeunesse"
       },
       {
         "label": "Devenir bénévole",
+        "labelEn": "Become a volunteer",
         "href": "/connexion/creer-un-compte?type=benevole"
       }
     ]
@@ -78,18 +102,24 @@
   {
     "id": "concerts-et-evenements",
     "category": "Événements",
+    "categoryEn": "Events",
     "title": "Concerts gospel et événements",
+    "titleEn": "Gospel concerts and events",
     "text": "Des rassemblements chrétiens pour vivre la foi ensemble, partager et grandir spirituellement.",
+    "textEn": "Christian gatherings to live out our faith together, share and grow spiritually.",
     "image": "/blog/concert-2020/concert_04.webp",
     "imageAlt": "Des chanteurs de Children's Fruit sur scène",
+    "imageAltEn": "Children's Fruit singers on stage",
     "video": "",
     "links": [
       {
         "label": "Voir les événements",
+        "labelEn": "See the events",
         "href": "/evenements"
       },
       {
         "label": "Lire le récit du premier concert",
+        "labelEn": "Read the story of the first concert",
         "href": "/blog/concert-childrens-fruit-2019"
       }
     ]
@@ -97,18 +127,24 @@
   {
     "id": "famille-et-societe",
     "category": "Famille",
+    "categoryEn": "Family",
     "title": "Éducation familiale et sociale",
+    "titleEn": "Family and social education",
     "text": "Nous faisons connaître les principes chrétiens, les valeurs de la famille et une conduite responsable en société.",
+    "textEn": "We share Christian principles, family values and responsible conduct in society.",
     "image": "",
     "imageAlt": "Enseignement sur la dot par le frère Patrick",
+    "imageAltEn": "Teaching on the dowry by Brother Patrick",
     "video": "oVI-HzUlolM",
     "links": [
       {
         "label": "Voir les vidéos sur la famille",
+        "labelEn": "Watch the videos about family",
         "href": "/webtv/categorie/famille"
       },
       {
         "label": "Voir les enseignements",
+        "labelEn": "Watch the teachings",
         "href": "/webtv/categorie/enseignements"
       }
     ]

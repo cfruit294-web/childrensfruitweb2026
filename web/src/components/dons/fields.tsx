@@ -1,3 +1,5 @@
+import { reply } from "@/lib/learn-text";
+import type { Lang } from "@/lib/lang";
 import { formatMoney } from "@/lib/money";
 import type { Currency } from "@/lib/settings";
 
@@ -15,7 +17,8 @@ export const Select = ({ label, name, options, empty, ...props }: { label: strin
 export const Check = ({ label, name, ...props }: { label: React.ReactNode; name: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
   <label className="check"><input type="checkbox" name={name} {...props} /><span>{label}</span></label>
 );
-export const currencyOptions = (list: Currency[]) => list.map((c) => [c.code, `${c.name} (${c.code})`] as const);
-export const entries = <T extends string>(o: Record<T, string>) => Object.entries(o) as [T, string][];
+const currencyName = (c: Currency, lang: Lang) => (lang === "en" && new Intl.DisplayNames("en", { type: "currency", fallback: "none" }).of(c.code)) || c.name;
+export const currencyOptions = (list: Currency[], lang: Lang = "fr") => list.map((c) => [c.code, `${currencyName(c, lang)} (${c.code})`] as const);
+export const entries = <T extends string>(o: Record<T, string>, lang: Lang = "fr") => Object.entries<string>(o).map(([k, v]) => [k, reply(lang, v)]) as [T, string][];
 export const Badge = ({ status, children }: { status: string; children: React.ReactNode }) => <span className={`badge badge-${status}`}>{children}</span>;
 export const Money = ({ value, currency }: { value: number; currency: string }) => <span className="money">{formatMoney(value, currency)}</span>;

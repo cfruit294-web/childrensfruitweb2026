@@ -11,8 +11,7 @@ import { UserError } from "@/lib/errors";
 import { readUpload, saveFile } from "@/lib/files";
 import { reader } from "@/lib/form";
 import { REPORT_KINDS, snapshot, type MemberReportKind } from "@/lib/member-reports";
-import type { MissionStatus } from "@/lib/mission-labels";
-import { MISSION_STATUSES } from "@/lib/mission-labels";
+import { MISSION_STATUSES, type MissionStatus } from "@/lib/mission-labels";
 import { remind, review, saveMission, setMissionStatus, withdraw } from "@/lib/missions";
 import { flushMail, notifyMember } from "@/lib/notify";
 import { getSetting, saveSetting } from "@/lib/settings";
@@ -39,11 +38,24 @@ export async function saveMember(id: number, fd: FormData) {
       if (confirmed) await run("update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1", [id]);
       if (!active) await closeAllSessions(id, run);
       await audit(run, user, "Accès d'un membre modifiés", "user", id, { role: before.role, approved: before.approved, active: before.active, access: before.access }, { role, approved, active, access, ...(confirmed && { email: "confirmé par l'équipe" }) });
-      if (approved && active && !before.approved) await notifyMember(run, { id, email: before.email }, { title: "Votre compte est validé", body: "Bienvenue ! Ouvrez votre espace.", link: "/espace" });
+      if (approved && active && !before.approved) await notifyMember(run, { id, email: before.email }, (say) => ({ title: say("Votre compte est validé", "Your account is approved"), body: say("Bienvenue ! Ouvrez votre espace.", "Welcome! Open your account."), link: "/espace" }));
     });
     after(flushMail);
     return "Membre enregistré.";
   });
+}
+
+/** Un étudiant n'est pas validé par l'équipe : elle confirme son adresse si l'envoi d'e-mails est en panne, ou ferme le compte. */
+export async function saveStudent(id: number, fd: FormData) {
+  return staff("users.manage", (user) => tx(async (run) => {
+    const f = reader(fd), active = f.checked("active"), confirmed = f.checked("verified");
+    const before = await one<{ active: boolean; verified: boolean }>("select active, email_verified_at is not null verified from users where id = $1 and role = 'student' for update", [id], run);
+    if (!before) throw new UserError("Cet étudiant est introuvable.");
+    await run("update users set active = $2, email_verified_at = case when $3::boolean then coalesce(email_verified_at, now()) else email_verified_at end where id = $1", [id, active, confirmed]);
+    if (!active) await closeAllSessions(id, run);
+    await audit(run, user, "Compte étudiant modifié", "user", id, { ...before }, { active, verified: before.verified || confirmed });
+    return "Étudiant enregistré.";
+  }));
 }
 
 export async function editMission(id: number | null, fd: FormData) {

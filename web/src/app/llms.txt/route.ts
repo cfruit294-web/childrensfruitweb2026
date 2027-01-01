@@ -1,10 +1,11 @@
 import { BLOG_CATEGORIES } from "@/lib/blog-categories";
 import { loadArticles } from "@/lib/articles";
 import { getCatalog } from "@/lib/catalog";
-import { formatWhen, getEvents, getPrograms, TEAM } from "@/lib/home";
+import { formatWhen, getEvents, getPrograms, getTeam } from "@/lib/home";
+import { to } from "@/lib/lang";
 import { clip } from "@/lib/seo";
 import { FACEBOOK_URL, PHONE, SITE_NAME, SITE_URL, TIKTOK_URL, YOUTUBE_URL } from "@/lib/site";
-import { ABOUT } from "@/lib/structured";
+import { about } from "@/lib/structured";
 import { CATEGORIES, CATEGORY_IDS } from "@/lib/video";
 
 export const dynamic = "force-static";
@@ -19,9 +20,10 @@ export async function GET() {
   const [{ videos, series, inCategory }, articles, programs, { upcoming, past }] = await Promise.all([getCatalog(), loadArticles(), getPrograms(), getEvents()]);
   const text = [
     `# ${SITE_NAME}`, "",
-    `> ${ABOUT}`, "",
+    `> ${about()}`, "",
     "Mission : former des modèles inspirants pour les générations à venir, en guidant les enfants, les adolescents et les jeunes adultes par la Parole de Dieu, le mentorat et l'audiovisuel.", "",
-    "In English: Children's Fruit is a non-profit Christian organisation based in Abidjan, Côte d'Ivoire. It teaches children and young people through Bible teaching, mentoring, holiday Bible camps, concerts, and a free Christian Web TV. The site is in French; some articles are also in English.", "",
+    "In English: Children's Fruit is a non-profit Christian organisation based in Abidjan, Côte d'Ivoire. It teaches children and young people through Bible teaching, mentoring, holiday Bible camps, concerts, and a free Christian Web TV. The whole site exists in English: add /en before any path.",
+    link("English version", "/en", "Home page in English"), "",
     ...section("Informations", [
       `- Nom : ${SITE_NAME} (aussi écrit Childrensfruit)`,
       `- Site officiel : ${SITE_URL}`,
@@ -29,9 +31,10 @@ export async function GET() {
       `- Téléphone : ${PHONE}`,
       `- YouTube : ${YOUTUBE_URL}`, `- Facebook : ${FACEBOOK_URL}`, `- TikTok : ${TIKTOK_URL}`,
     ]),
-    ...section("Équipe", TEAM.map((m) => `- ${m.name}${m.role && ` : ${m.role}`}`)),
+    ...section("Équipe", getTeam("fr").map((m) => `- ${m.name}${m.role && ` : ${m.role}`}`)),
     ...section("Pages principales", [
       link("Qui sommes-nous", "/a-propos", "Mission, piliers et équipe"),
+      link("Rancy Kaizer Sr. (C. Stain), fondateur", "/a-propos/rancy-kaizer", "Biographie, Children's Fruit, CSTV26 et son livre The Mentor's Transparent Faith"),
       link("Programmes", "/programmes", "Toutes les activités de l'organisation"),
       link("Web TV", "/webtv", "Films, séries, enseignements et programmes pour enfants, gratuits"),
       link("Direct", "/live", "Les rencontres en direct"),
@@ -48,7 +51,7 @@ export async function GET() {
     ...section("Web TV : vidéos", videos.map((v) => link(v.title, v.href))),
     ...section("Articles", articles.filter((a) => a.online).flatMap((a) => [
       link(a.fr.title, a.href, `${a.categories.map((c) => BLOG_CATEGORIES[c]).join(", ")}. ${a.fr.excerpt}`),
-      ...(a.en ? [link(`${a.en.title} (English)`, `${a.href}/en`)] : []),
+      ...(a.en ? [link(`${a.en.title} (English)`, to("en", a.href))] : []),
     ])),
   ].join("\n");
   return new Response(text, { headers: { "Content-Type": "text/plain; charset=utf-8" } });

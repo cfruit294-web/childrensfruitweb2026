@@ -87,7 +87,7 @@ export async function reverse(run: Q, user: User, entryId: number, reason: strin
 }
 
 export const listAccounts = (where = "true") => q<Account>(`select * from accounts where ${where} order by code`);
-export type Project = { id: number; slug: string; name: string; description: string; icon: string; restricted: boolean; is_general: boolean; public: boolean; status: "active" | "paused" | "closed"; budget: number; budget_currency: string; position: number };
+export type Project = { id: number; slug: string; name: string; description: string; /** Vide : le français s'affiche. */ name_en: string; description_en: string; icon: string; restricted: boolean; is_general: boolean; public: boolean; status: "active" | "paused" | "closed"; budget: number; budget_currency: string; position: number };
 export const listProjects = (where = "true") => q<Project>(`select * from projects where ${where} order by position, id`);
 
 export type FundRow = { project_id: number; currency: string; received: number; spent: number; balance: number; donors: number };

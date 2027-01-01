@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { csp } from "./src/lib/csp";
 
 // Ces pages reçoivent une règle plus stricte, avec un code à usage unique : voir src/proxy.ts.
-const PRIVATE = "gestion|espace|connexion|installation|invitation";
+const PRIVATE = "gestion|espace|connexion|installation|invitation|accord-parental|(?:formations|classroom)/[^/]+/[^/]+(?:/[^/]+)?";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: `/((?!(?:${PRIVATE})(?:/|$)).*)`, headers: [{ key: "Content-Security-Policy", value: csp() }] },
+      { source: `/((?!(?:en/)?(?:${PRIVATE})(?:/|$)).*)`, headers: [{ key: "Content-Security-Policy", value: csp() }] },
       {
         source: "/(.*)",
         headers: [
@@ -34,12 +34,21 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Les adresses françaises n'ont pas de préfixe : /blog affiche src/app/[lang]/…/blog avec lang = fr. En anglais, « Formations » s'appelle « Classroom ».
+  async rewrites() {
+    return [
+      { source: "/en/classroom/:path*", destination: "/en/formations/:path*" },
+      { source: "/", destination: "/fr" },
+      { source: "/:path((?!(?:en|fr|gestion|api|media|_next)(?:/|$)).*)", destination: "/fr/:path" },
+    ];
+  },
   async redirects() {
     // Anciennes pages réservées aux membres, pas encore refaites.
     const join = ["benevole", "partenaire"].map((type) => ({ source: "/partenariat", has: [{ type: "query" as const, key: "sujet", value: type }], destination: `/connexion/creer-un-compte?type=${type}`, permanent: false }));
     // Sur ce PC : YouTube refuse la plupart des vidéos si le site est ouvert par 127.0.0.1. localhost convient.
     const local = { source: "/:path*", has: [{ type: "header" as const, key: "host", value: "127\\.0\\.0\\.1:3100" }], destination: "http://localhost:3100/:path*", permanent: false };
-    return [local, ...join, ...["/communaute", "/bibliotheque/:path*", "/dashboard/:path*", "/accounts/:path*", "/inscription", "/admin/:path*"].map(
+    const moved = [["/classroom/:path*", "/en/classroom/:path*"], ["/en/formations/:path*", "/en/classroom/:path*"], ["/blog/:slug/en", "/en/blog/:slug"], ["/a-propos/rancy-kaizer/en", "/en/a-propos/rancy-kaizer"], ["/fr/:path*", "/:path*"], ["/en/gestion/:path*", "/gestion/:path*"]].map(([source, destination]) => ({ source, destination, permanent: true }));
+    return [local, ...join, ...moved, ...["/communaute", "/bibliotheque/:path*", "/dashboard/:path*", "/accounts/:path*", "/inscription", "/admin/:path*"].map(
       (source) => ({ source, destination: "/", permanent: false }),
     )];
   },

@@ -3,6 +3,7 @@ title: Children's Fruit Concert 2020: "Choose Life" — VBS, Evangelism and Glor
 excerpt: Full recap of Children's Fruit's 2nd concert (August 4, 2019, FATEAC University): the VBS program, two evangelism outreaches including one aboard a SOTRA bus, two stage outfits, and the voice of a united community under the theme "Choose Life" — Deuteronomy 30:18-20.
 seoTitle: "Choose Life" gospel concert in Abidjan
 seoDescription: Children's Fruit's 2nd concert at FATEAC University, August 4, 2019: Vacation Bible School, outreach on a SOTRA bus and worship in Abidjan.
+imageAlt: Young people from Children’s Fruit gathered for the “Choose Life” concert
 ---
 <style>
 .cf-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;margin:1.5rem 0 2rem;}

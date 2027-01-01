@@ -2,13 +2,21 @@
   {
     "name": "Rancy Kaizer",
     "role": "Fondateur",
+    "roleEn": "Founder",
     "photo": "/equipe/rancy-kaizer.webp",
     "bio": "",
-    "links": []
+    "links": [
+      {
+        "label": "Biographie",
+        "labelEn": "Biography",
+        "href": "/a-propos/rancy-kaizer"
+      }
+    ]
   },
   {
     "name": "Moses Zegbah Zimay",
     "role": "Vice-président et administrateur",
+    "roleEn": "Vice-president and administrator",
     "photo": "/equipe/moses-zimay.webp",
     "bio": "",
     "links": []
@@ -16,6 +24,7 @@
   {
     "name": "Kingsley Asher",
     "role": "Directeur de production",
+    "roleEn": "Production Director",
     "photo": "/equipe/kingsley-asher.webp",
     "bio": "",
     "links": []
@@ -23,6 +32,7 @@
   {
     "name": "Amelia Kaizer",
     "role": "Directrice de la protection de l'enfance",
+    "roleEn": "Director of Child Protection",
     "photo": "/equipe/amelia-kaizer-pro.webp",
     "bio": "",
     "links": []
@@ -30,6 +40,7 @@
   {
     "name": "Abraham Kawa",
     "role": "Conseiller principal",
+    "roleEn": "Senior Adviser",
     "photo": "/equipe/abraham-kawa.webp",
     "bio": "",
     "links": []

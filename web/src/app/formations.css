@@ -1,0 +1,54 @@
+/* Formations : bibliothèque, présentation et salle de cours */
+.f-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+.f-card { position: relative; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--edge, var(--line)); border-radius: 16px; overflow: hidden; }
+.f-cover { position: relative; aspect-ratio: 16 / 9; background: var(--navy); color: #fff; display: grid; place-items: center; overflow: hidden; } .f-cover img { object-fit: cover; } .f-cover .icon { width: 48px; height: 48px; }
+/* Affiche ou photo choisie par l'équipe : montrée en entier. */
+.f-whole { background: #fff; } .f-whole img { object-fit: contain; } .f-cols .f-whole { aspect-ratio: 1123 / 794; }
+.f-body { display: flex; flex-direction: column; flex: 1; padding: 1.1rem 1.25rem 1.25rem; } .f-body h3 { font-size: 1.15rem; margin: 0 0 .4rem; } .f-body h3 a { color: inherit; text-decoration: none; } .f-body h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.don .f-body h3 a:focus-visible { outline: 0; } .f-body h3 a:focus-visible::after { outline: 3px solid var(--c-in, var(--orange)); outline-offset: -3px; }
+.f-text { flex: 1; margin: 0 0 .5rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.f-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 .6rem; font-size: .78rem; font-weight: 600; } .f-tags span { padding: .1rem .6rem; border-radius: 999px; background: var(--green-pale); color: var(--green-dark); } .f-tags .f-cert { background: #f8ecd2; color: #7a5410; }
+.f-more { align-self: flex-start; margin-top: .6rem; color: var(--green); font-weight: 600; border-bottom: 2px solid var(--orange); }
+.f-bar { display: flex; align-items: center; gap: .6rem; margin: .4rem 0; font-size: .82rem; font-weight: 600; } .f-bar > div { flex: 1; height: 8px; border-radius: 99px; background: #e3e8e5; overflow: hidden; } .f-bar i { display: block; height: 100%; background: var(--green); }
+.f-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 2rem; align-items: start; } .f-cols > aside { order: 2; position: sticky; top: 96px; } .f-cols .panel { margin-bottom: 1.25rem; } .f-cols .f-cover { border-radius: 12px; }
+.f-facts { margin: 1rem 0; padding-left: 1.2rem; }
+.f-plan > li { margin-bottom: 1rem; } .f-plan h3 { margin: 0; } :is(.f-plan ul, .f-side ul) { list-style: none; margin: .5rem 0 0; padding: 0; } .f-plan ul li { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-top: 1px solid var(--edge); overflow-wrap: anywhere; } .f-plan small { margin-left: auto; white-space: nowrap; }
+.f-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #8a939c; } .f-mark .icon { width: 14px; height: 14px; }
+.f-done { background: var(--green); border-color: var(--green); color: #fff; } .f-started { border-color: #a65a00; color: #a65a00; } .f-locked { border-style: dashed; color: var(--muted); }
+.don .f-prose { margin-inline: 0; } .f-prose img { border-radius: 12px; }
+.f-room { min-height: 100vh; }
+.f-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 1rem 1.5rem; padding: .6rem clamp(1rem, 3vw, 2rem); background: #fff; border-bottom: 1px solid var(--edge); } .f-top > a { display: flex; flex: none; } .f-now { flex: 1; min-width: 0; } .f-now a { display: block; color: inherit; font-weight: 700; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .f-now .f-bar { margin: 0; } .f-top nav { display: flex; gap: 1rem; font-size: .9rem; }
+.f-class { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 2rem; width: min(1400px, 100% - 2rem); margin-inline: auto; padding-block: 1.5rem 3rem; align-items: start; } .f-class h1 { font-size: clamp(1.4rem, 3vw, 2rem); } .f-class main .panel { margin-bottom: 1.25rem; } .f-class main h2 { font-size: 1.15rem; }
+.f-side { position: sticky; top: 84px; max-height: calc(100vh - 104px); overflow-y: auto; background: #fff; border: 1px solid var(--edge); border-radius: 16px; padding: 1.1rem; } .f-side h2 { font-size: .95rem; margin: 0; } .f-side section + section { margin-top: 1.1rem; }
+.f-side li { display: flex; gap: .6rem; align-items: center; padding: .4rem .5rem; border-radius: 8px; font-size: .92rem; overflow-wrap: anywhere; } .f-side li:has([aria-current]) { background: var(--green-pale); font-weight: 600; } .f-side li > span:last-child { color: var(--muted); } .f-side li > .f-mark { color: inherit; } .f-side li > .f-done { color: #fff; }
+.f-steps { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-top: 1.5rem; } .f-steps .btn-green { margin-left: auto; }
+@media (max-width: 900px) {
+  .f-cols, .f-class { grid-template-columns: minmax(0, 1fr); } .f-cols > aside { order: 0; position: static; } .f-side { position: static; max-height: none; }
+  .f-top { flex-wrap: wrap; } .f-now { order: 3; flex-basis: 100%; } .f-top nav { margin-left: auto; }
+}
+.f-cols .panel h2 { font-size: 1.35rem; } .f-prose > :last-child, .f-cols .panel > :last-child { margin-bottom: 0; }
+.f-quiz fieldset { margin-inline: 0; min-width: 0; } .f-quiz legend { float: left; width: 100%; padding: 0; margin-bottom: .6rem; font-weight: 700; white-space: pre-line; overflow-wrap: anywhere; } .f-quiz legend ~ * { clear: both; } .f-quiz .check { display: flex; gap: .7rem; align-items: flex-start; min-height: 44px; padding: .6rem .75rem; border: 1px solid var(--edge); border-radius: 10px; margin: .5rem 0; cursor: pointer; } .f-quiz .check:has(:checked) { border-color: var(--green); background: var(--green-pale); }
+.f-quiz .check input { flex: none; width: 20px; height: 20px; margin: .1rem 0 0; } .f-quiz input[type=text] { display: block; width: 100%; min-height: 44px; margin-top: .3rem; padding: .5rem .75rem; border: 1px solid #8a939c; border-radius: 8px; font: inherit; }
+.f-review li { margin-bottom: 1rem; overflow-wrap: anywhere; } .f-review p { margin: .25rem 0 0; } .f-good { color: var(--green-dark); font-weight: 700; } .f-bad { color: #a3261b; font-weight: 700; }
+.don .f-quiz fieldset.panel { padding: 1.25rem; gap: .6rem; } .f-class .prose blockquote.verset { text-align: left; } .f-class .prose table { display: block; overflow-x: auto; } .f-class .prose :is(th, td) { min-width: 11rem; }
+.f-clock { position: sticky; top: 84px; z-index: 5; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; padding: .6rem 1rem; margin-bottom: 1rem; background: var(--navy); color: #fff; border-radius: 10px; } .f-clock strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; } .f-clock.f-soon { background: #8a1c12; } .f-quiz textarea { display: block; width: 100%; margin-top: .3rem; padding: .6rem .75rem; border: 1px solid #8a939c; border-radius: 8px; font: inherit; }
+@media (max-width: 900px) { .f-clock { top: 0; z-index: 11; } }
+.f-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; } .f-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: .4rem 1rem; border: 1px solid var(--edge); border-radius: 99px; background: #fff; font-weight: 600; text-decoration: none; } .f-tabs a[aria-current] { background: var(--green); border-color: var(--green); color: #fff; }
+.don .f-body > .btn { align-self: flex-start; } .f-body .f-facts { display: block; font-size: .92rem; }
+.f-results td:not(:nth-child(3)) { min-width: 7.5rem; }
+/* Lecteurs MP4 et PDF */
+.player video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.f-pdf { display: flex; flex-direction: column; } .f-pdf [hidden] { display: none; }
+.f-pdf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: .6rem; border: 1px solid var(--edge); border-radius: 10px 10px 0 0; background: #f3f6f4; font-size: .92rem; } .f-pdf-bar > :is(span, form) { display: flex; align-items: center; gap: .45rem; margin: 0; } .f-pdf-bar label { display: flex; align-items: center; gap: .4rem; margin: 0; font-weight: 400; }
+:is(.f-pdf-bar, .f-pdf-found) button { min-width: 44px; min-height: 44px; padding: .3rem .8rem; border: 1px solid #8a939c; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 600; cursor: pointer; } .f-pdf-bar button:disabled { opacity: .45; cursor: default; }
+.f-pdf-bar input { min-height: 44px; width: 3.6rem; padding: .3rem .5rem; border: 1px solid #8a939c; border-radius: 8px; font: inherit; text-align: center; } .f-pdf-bar input[type=search] { width: 10rem; text-align: left; } .f-pdf-bar output { min-width: 3.6rem; text-align: center; font-variant-numeric: tabular-nums; }
+.f-pdf-found { margin: 0; padding: .5rem .75rem; border-inline: 1px solid var(--edge); background: #fff8e6; }
+.f-pdf-page { height: min(80vh, 900px); overflow: auto; scrollbar-gutter: stable; border: 1px solid var(--edge); border-top: 0; border-radius: 0 0 10px 10px; background: #dfe5e1; } .f-pdf-page > p { margin: 1rem; }
+.f-pdf-sheet { position: relative; margin-inline: auto; background: #fff; } .f-pdf-sheet canvas { display: block; }
+.f-pdf-full { position: fixed; inset: 0; z-index: 100; background: #fff; } .f-pdf-full .f-pdf-page { flex: 1; height: auto; min-height: 0; } .f-pdf-full .f-pdf-bar { border-radius: 0; } .f-pdf-full > .meta { margin: 0; padding: .4rem .75rem; }
+/* Texte posé sur l'image de la page : il sert à copier, à chercher et aux lecteurs d'écran. */
+.f-pdf-text { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.f-pdf-text :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; } .f-pdf-text .markedContent { display: contents; }
+.f-pdf-text > :not(.markedContent), .f-pdf-text .markedContent span:not(.markedContent) { --font-height: 0; --scale-x: 1; --rotate: 0deg; font-size: calc(var(--text-scale-factor) * var(--font-height)); transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+::highlight(f-find) { background-color: rgb(255 190 0 / .45); }
+@media (max-width: 600px) { .f-pdf-bar { gap: .4rem .75rem; } .f-pdf-bar form { order: 1; flex: 1 1 100%; } .f-pdf-bar input[type=search] { flex: 1; width: 0; } .f-pdf-bar output { min-width: 3rem; } }

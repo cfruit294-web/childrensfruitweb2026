@@ -1,6 +1,9 @@
 "use client";
 
+import { to } from "@/lib/lang";
+import { useLang } from "@/components/lang";
 import { useRef, useState, useTransition } from "react";
+import { reply, speak, type Lang } from "@/lib/learn-text";
 
 type State = { ok?: string; error?: string; link?: string; go?: string; at?: number };
 type Props = {
@@ -15,9 +18,14 @@ type Props = {
   once?: boolean;
   /** Vide les champs après une réussite. */
   clear?: boolean;
+  /** Nom complet du bouton pour les lecteurs d'écran. */
+  label?: string;
+  /** Une formation en anglais garde ses boutons en anglais, même depuis le site français. */
+  lang?: Lang;
 };
 
-export function ActionForm({ action, submit, children, className = "form", button = "btn btn-green", confirm: question, once, clear }: Props) {
+export function ActionForm({ action, submit, children, className = "form", button = "btn btn-green", confirm: question, once, clear, label, lang: asked }: Props) {
+  const site = useLang(), lang = asked ?? site, say = speak(lang);
   const [state, setState] = useState<State>({});
   const [pending, start] = useTransition();
   const key = useRef("");
@@ -36,7 +44,7 @@ export function ActionForm({ action, submit, children, className = "form", butto
     start(async () => {
       let result: State;
       try { result = await action(fd); } catch { result = { error: "La connexion a été interrompue. Vérifiez votre réseau, puis réessayez." }; }
-      if (result.go) return window.location.assign(result.go);
+      if (result.go) return window.location.assign(to(site, result.go));
       if (!result.error) { key.current = ""; if (clear) form.reset(); }
       setState(result);
       requestAnimationFrame(() => status.current?.focus());
@@ -45,7 +53,7 @@ export function ActionForm({ action, submit, children, className = "form", butto
 
   const message = (state.ok || state.error) && (
     <p ref={status} tabIndex={-1} className={state.error ? "note note-bad" : "note note-ok"} role={state.error ? "alert" : "status"}>
-      {state.error ?? state.ok}{state.link && <> <a href={state.link}>{state.link.startsWith("http") ? state.link : "Ouvrir"}</a></>}
+      {reply(lang, state.error ?? state.ok ?? "")}{state.link && <> <a href={to(site, state.link)}>{state.link.startsWith("http") ? state.link : say("Ouvrir", "Open")}</a></>}
     </p>
   );
   if (once && state.ok) return message;
@@ -53,8 +61,8 @@ export function ActionForm({ action, submit, children, className = "form", butto
     <form className={className} onSubmit={(e) => { e.preventDefault(); if (question && ask.current) ask.current.showModal(); else send(e.currentTarget); }}>
       {children}
       {message}
-      <button className={button} disabled={pending} aria-busy={pending}>{pending ? "Un instant…" : submit}</button>
-      {question && <dialog ref={ask} className="ask" aria-label="Confirmation"><p>{question}</p><div><button type="button" onClick={() => ask.current?.close()}>Annuler</button><button type="button" className="ask-ok" onClick={(e) => { const form = e.currentTarget.form; ask.current?.close(); if (form) send(form); }}>Confirmer</button></div></dialog>}
+      <button className={button} aria-label={label} disabled={pending} aria-busy={pending}>{pending ? say("Un instant…", "One moment…") : submit}</button>
+      {question && <dialog ref={ask} className="ask" aria-label={say("Confirmation", "Please confirm")}><p>{question}</p><div><button type="button" onClick={() => ask.current?.close()}>{say("Annuler", "Cancel")}</button><button type="button" className="ask-ok" onClick={(e) => { const form = e.currentTarget.form; ask.current?.close(); if (form) send(form); }}>{say("Confirmer", "Confirm")}</button></div></dialog>}
     </form>
   );
 }

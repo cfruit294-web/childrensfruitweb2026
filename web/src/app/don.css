@@ -84,3 +84,6 @@
 .ask { max-width: min(440px, 92vw); border: 0; border-radius: 12px; padding: 1.5rem; background: #fff; color: #24292f; box-shadow: 0 20px 60px rgb(10 18 32 / .35); } .ask::backdrop { background: rgb(10 18 32 / .55); } .ask p { margin: 0 0 1.25rem; font-size: 1rem; font-weight: 400; } .ask div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; }
 .ask button { min-height: 44px; padding: .5rem 1.2rem; border: 2px solid #006837; border-radius: 8px; background: #fff; color: #006837; font: inherit; font-weight: 600; cursor: pointer; } .ask .ask-ok { background: #006837; color: #fff; }
 .adm[data-theme="dark"] .ask { background: #1b2433; color: #e6ebf4; }
+.cert-links { display: flex; flex-wrap: wrap; gap: .6rem; }
+.cert-code strong { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cert-view canvas { display: block; width: 100%; height: auto; margin-block: 1rem; border: 1px solid var(--edge); background: #fff; } .cert-view canvas[hidden] { display: none; }

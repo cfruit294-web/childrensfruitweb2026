@@ -1,15 +1,18 @@
 "use client";
 
-import Link from "next/link";
+import { type Lang, speak } from "@/lib/lang";
+import { useLang } from "@/components/lang";
+import Link from "@/components/link";
 import { useCallback, useEffect, useState } from "react";
-import { deleteComment, postComment, reportComment } from "@/app/webtv/actions";
+import { deleteComment, postComment, reportComment } from "@/app/[lang]/webtv/actions";
 import { ActionForm } from "@/components/dons/action-form";
 import type { CommentList } from "@/lib/comments";
 
-const when = (d: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Africa/Abidjan" }).format(new Date(d));
+const when = (d: string, lang: Lang) => new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeZone: "Africa/Abidjan" }).format(new Date(d));
 
 /** La page de la vidéo est la même pour tous ; les commentaires sont lus à part, avec le compte de la personne. */
 export function Comments({ video, href }: { video: string; href: string }) {
+  const lang = useLang(), say = speak(lang);
   const [list, setList] = useState<CommentList | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,30 +45,30 @@ export function Comments({ video, href }: { video: string; href: string }) {
 
   return (
     <section className="cmts" aria-labelledby="commentaires">
-      <h2 id="commentaires">Commentaires{list && list.total > 0 && ` (${list.total})`}</h2>
-      {failed && !list && <p className="soft">Les commentaires ne sont pas disponibles pour le moment.</p>}
-      {!failed && !list && <p className="soft">Chargement…</p>}
+      <h2 id="commentaires">{say("Commentaires", "Comments")}{list && list.total > 0 && ` (${list.total})`}</h2>
+      {failed && !list && <p className="soft">{say("Les commentaires ne sont pas disponibles pour le moment.", "Comments are not available right now.")}</p>}
+      {!failed && !list && <p className="soft">{say("Chargement…", "Loading…")}</p>}
       {list && (!list.me ? (
-        <div className="cmt-join"><p>Connectez-vous pour écrire un commentaire.</p>
-          <p className="vactions"><Link href={`/connexion?retour=${encodeURIComponent(href)}`} className="btn btn-orange">Me connecter</Link><Link href="/connexion/creer-un-compte" className="btn btn-ghost">Créer un compte</Link></p></div>
+        <div className="cmt-join"><p>{say("Connectez-vous pour écrire un commentaire.", "Sign in to write a comment.")}</p>
+          <p className="vactions"><Link href={`/connexion?retour=${encodeURIComponent(href)}`} className="btn btn-orange">{say("Me connecter", "Sign in")}</Link><Link href="/connexion/creer-un-compte" className="btn btn-ghost">{say("Créer un compte", "Create an account")}</Link></p></div>
       ) : !list.me.ready ? (
-        <div className="cmt-join"><p>Confirmez votre adresse e-mail pour écrire un commentaire.</p><p><Link href="/espace" className="btn btn-orange">Ouvrir mon espace</Link></p></div>
+        <div className="cmt-join"><p>{say("Confirmez votre adresse e-mail pour écrire un commentaire.", "Confirm your e-mail address to write a comment.")}</p><p><Link href="/espace" className="btn btn-orange">{say("Ouvrir mon espace", "Open my space")}</Link></p></div>
       ) : (
-        <ActionForm action={(fd) => then(postComment(video, fd))} submit="Publier" className="cmt-form" button="btn btn-orange" clear>
-          <label>Votre commentaire<textarea name="body" required maxLength={1000} rows={3} aria-describedby="cmt-aide" /></label>
-          <p id="cmt-aide" className="soft">Publié sous le nom « {list.me.name} », visible par tous. Restez respectueux.</p>
+        <ActionForm action={(fd) => then(postComment(video, fd))} submit={say("Publier", "Post")} className="cmt-form" button="btn btn-orange" clear>
+          <label>{say("Votre commentaire", "Your comment")}<textarea name="body" required maxLength={1000} rows={3} aria-describedby="cmt-aide" /></label>
+          <p id="cmt-aide" className="soft">{say(`Publié sous le nom « ${list.me.name} », visible par tous. Restez respectueux.`, `Posted under the name “${list.me.name}”, visible to everyone. Please be respectful.`)}</p>
         </ActionForm>
       ))}
-      {list && !list.comments.length && <p className="soft">Aucun commentaire. Soyez le premier à réagir.</p>}
+      {list && !list.comments.length && <p className="soft">{say("Aucun commentaire. Soyez le premier à réagir.", "No comments yet. Be the first to respond.")}</p>}
       {list && list.comments.length > 0 && <ul>{list.comments.map((c) => (
         <li key={c.id}>
-          <p className="cmt-head"><strong>{c.name}</strong>{c.team && <span className="cmt-team">Équipe Children&apos;s Fruit</span>}<time dateTime={c.date}>{when(c.date)}</time></p>
+          <p className="cmt-head"><strong>{c.name}</strong>{c.team && <span className="cmt-team">{say("Équipe Children's Fruit", "Children's Fruit team")}</span>}<time dateTime={c.date}>{when(c.date, lang)}</time></p>
           <p className="cmt-body">{c.body}</p>
-          {c.mine ? <ActionForm action={() => then(deleteComment(c.id))} submit="Supprimer" className="" button="cmt-link" confirm="Supprimer votre commentaire ?" />
-            : list.me && (c.reported ? <p className="soft">Signalé à notre équipe.</p> : <ActionForm action={() => reportComment(c.id)} submit="Signaler" className="" button="cmt-link" once confirm="Signaler ce commentaire à notre équipe ?" />)}
+          {c.mine ? <ActionForm action={() => then(deleteComment(c.id))} submit={say("Supprimer", "Delete")} className="" button="cmt-link" confirm={say("Supprimer votre commentaire ?", "Delete your comment?")} />
+            : list.me && (c.reported ? <p className="soft">{say("Signalé à notre équipe.", "Reported to our team.")}</p> : <ActionForm action={() => reportComment(c.id)} submit={say("Signaler", "Report")} className="" button="cmt-link" once confirm={say("Signaler ce commentaire à notre équipe ?", "Report this comment to our team?")} />)}
         </li>
       ))}</ul>}
-      {list?.more && <button type="button" className="btn btn-ghost" onClick={more} disabled={busy}>{busy ? "Un instant…" : "Voir plus de commentaires"}</button>}
+      {list?.more && <button type="button" className="btn btn-ghost" onClick={more} disabled={busy}>{busy ? say("Un instant…", "One moment…") : say("Voir plus de commentaires", "Show more comments")}</button>}
     </section>
   );
 }

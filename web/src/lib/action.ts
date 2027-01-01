@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
-import { can, type Permission, type User } from "@/lib/permissions";
+import { can, needsTwofa, type Permission, type User } from "@/lib/permissions";
 
 export type State = { ok?: string; error?: string; link?: string; /** Adresse à ouvrir après la réussite. */ go?: string; at?: number };
 
@@ -20,7 +20,7 @@ export async function attempt(fn: () => Promise<Omit<State, "error"> | string>):
     if (code === "23505") {
       return { error: constraint === "donations_tx_once" ? "Cette référence de transaction a déjà servi à confirmer un autre don." : /key/.test(constraint ?? "") && /source|request/.test(constraint ?? "") ? "Cette opération est déjà enregistrée." : "Cet élément existe déjà.", at: Date.now() };
     }
-    if (/^(Compte déjà utilisé|Devise différente|Enregistrement définitif|Décharge définitive)/.test(message)) return { error: `${message}.`, at: Date.now() };
+    if (/^(Compte déjà utilisé|Devise différente|Enregistrement définitif|Décharge définitive|Publication refusée|Version publiée|Inscription refusée|Accord refusé|Chapitre verrouillé|Examen verrouillé|Correction refusée|Correction incomplète|Tentative refusée|Copie déjà rendue|Temps écoulé|Accès à la formation suspendu|Certificat refusé|Certificat définitif|Décision refusée|Signature refusée|Délivrance refusée)/.test(message)) return { error: `${message}.`, at: Date.now() };
     const id = randomUUID().slice(0, 8);
     // Sans les valeurs envoyées : elles peuvent contenir des données personnelles.
     console.error(`[${id}]`, code ?? "", constraint ?? "", message, (e as Error)?.stack?.split("\n").slice(1, 6).join("\n"));
@@ -29,11 +29,12 @@ export async function attempt(fn: () => Promise<Omit<State, "error"> | string>):
 }
 
 /** Toute opération de gestion revérifie la session et le droit, quel que soit l'écran d'origine. */
-export const staff = (permission: Permission, fn: (user: User) => Promise<Omit<State, "error"> | string>) =>
+export const staff = (permission: Permission | Permission[], fn: (user: User) => Promise<Omit<State, "error"> | string>) =>
   attempt(async () => {
     const user = await getUser();
     if (!user) throw new UserError("Votre session a expiré. Reconnectez-vous.");
-    if (!can(user, permission)) throw new UserError("Vous n'avez pas le droit de faire cette opération.");
+    if (needsTwofa(user)) throw new UserError("Activez d'abord la double authentification, puis recommencez.");
+    if (![permission].flat().some((p) => can(user, p))) throw new UserError("Vous n'avez pas le droit de faire cette opération.");
     const result = await fn(user);
     revalidatePath("/gestion", "layout");
     return result;

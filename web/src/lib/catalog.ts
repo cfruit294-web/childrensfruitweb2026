@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import settings from "@/content/webtv.json";
-import { CATEGORIES, CATEGORY_IDS, isCategory, normalize, slugify, type CategoryId, type SeriesItem, type VideoItem } from "@/lib/video";
+import { CATEGORIES, categoryText, CATEGORY_IDS, isCategory, normalize, slugify, type CategoryId, type SeriesItem, type VideoItem } from "@/lib/video";
 import type { VideoData } from "@/lib/content-types";
 import { liveContents } from "@/lib/live-contents";
 import { getChannel, type Series, type Video } from "@/lib/youtube";
@@ -13,8 +13,8 @@ const fileCategories: Record<string, string[] | undefined> = settings.categories
 const count = (s: string, words: RegExp) => s.match(words)?.length ?? 0;
 const isEnglish = (s: string) => count(s, /\b(the|this|of|and|they|our|with|for|is)\b/gi) > count(s, /\b(le|la|les|de|des|du|et|une?|dans|nous|pour|est)\b/gi);
 
-/** Résumé français court tiré de la vraie description YouTube. */
-function summarize(text: string, max = 190): string {
+/** Résumé court, dans une langue, tiré de la vraie description YouTube. */
+function summarize(text: string, max = 190, english = false): string {
   const sentences = text
     .replace(/https?:\/\/\S+/g, "")
     .replace(/(?:#[\p{L}\p{N}_]+["\s]*){2,}/gu, " ")
@@ -22,7 +22,7 @@ function summarize(text: string, max = 190): string {
     .replace(/\.{6,}/g, "\n")
     .split(/\n+|(?<=[.!?])\s+/)
     .map((s) => s.trim().replace(/^"|"$/g, ""))
-    .filter((s) => s.length > 20 && !isEnglish(s))
+    .filter((s) => s.length > 20 && isEnglish(s) === english)
     .map((s) => (/[.!?…]$/.test(s) ? s : `${s}.`));
   let out = "";
   for (const s of sentences) {
@@ -87,7 +87,9 @@ export const getCatalog = cache(async () => {
       href: `/webtv/${[slugify(title), v.id].filter(Boolean).join("-")}`,
       title,
       short: mine?.short || summary || (show ? summarize(show.description) : ""),
+      shortEn: (boilerplate && v.description.startsWith(boilerplate) ? "" : summarize(v.description, 190, true)) || (show ? summarize(show.description, 190, true) : ""),
       label: show ? "Série" : categories.length ? CATEGORIES[categories[0]].one : "Vidéo",
+      labelEn: show ? "Series" : categories.length ? categoryText("en", categories[0]).one : "Video",
       categories,
       series: show ? { id: show.id, title: show.title, href: show.href } : null,
       duration: v.duration,
@@ -113,6 +115,7 @@ export const getCatalog = cache(async () => {
         href: s.href,
         title: s.title,
         description: summarize(s.description, 420) || episodes.find((e) => e.short)?.short || "",
+        descriptionEn: summarize(s.description, 420, true) || episodes.find((e) => e.shortEn)?.shortEn || "",
         thumbnail: episodes[0].thumbnail,
         episodes,
         extras: trailers.length < all.length ? trailers : [],

@@ -1,20 +1,22 @@
 "use client";
 
+import { counted, type Lang, speak } from "@/lib/lang";
+import { useLang } from "@/components/lang";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/video/icon";
 import { VideoCard } from "@/components/video/video-card";
-import { CATEGORIES, CATEGORY_IDS, normalize, plural, type VideoItem } from "@/lib/video";
+import { categoryText, CATEGORY_IDS, normalize, type VideoItem } from "@/lib/video";
 
 const PAGE = 12;
-const FILTERS = [["", "Toutes les vidéos"], ["films", "Films"], ["series", "Séries"], ...CATEGORY_IDS.slice(1).map((c) => [c, CATEGORIES[c].label])];
+const filters = (lang: Lang) => [["", speak(lang)("Toutes les vidéos", "All videos")], ["films", "Films"], ["series", speak(lang)("Séries", "Series")], ...CATEGORY_IDS.slice(1).map((c) => [c, categoryText(lang, c).label])];
 type State = { q: string; filter: string; sort: "recentes" | "vues"; shown: number };
 
 function parse(params: { get(k: string): string | null }): State {
   const filter = params.get("categorie") ?? "";
   return {
     q: (params.get("q") ?? "").slice(0, 100),
-    filter: FILTERS.some(([id]) => id === filter) ? filter : "",
+    filter: filters("fr").some(([id]) => id === filter) ? filter : "",
     sort: params.get("tri") === "vues" ? "vues" : "recentes",
     shown: PAGE,
   };
@@ -24,6 +26,7 @@ const serialize = ({ q, filter, sort }: State) =>
 
 /** Recherche immédiate dans toute la chaîne. L'adresse suit les filtres : elle se partage. */
 export function VideoSearch({ videos, texts }: { videos: VideoItem[]; texts: Record<string, string> }) {
+  const lang = useLang(), say = speak(lang);
   const params = useSearchParams();
   const url = params.toString();
   const [state, setState] = useState(() => parse(params));
@@ -57,28 +60,28 @@ export function VideoSearch({ videos, texts }: { videos: VideoItem[]; texts: Rec
 
   return (
     <>
-      <form className="vsearch" role="search" aria-label="Recherche et filtres" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
+      <form className="vsearch" role="search" aria-label={say("Recherche et filtres", "Search and filters")} onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
         <Icon name="search" />
-        <input type="search" value={state.q} maxLength={100} onChange={(e) => change({ q: e.target.value })} placeholder="Titre, série, thème…" aria-label="Rechercher une vidéo" />
+        <input type="search" value={state.q} maxLength={100} onChange={(e) => change({ q: e.target.value })} placeholder={say("Titre, série, thème…", "Title, series, topic…")} aria-label={say("Rechercher une vidéo", "Search for a video")} />
       </form>
-      <div className="chips" role="group" aria-label="Filtrer par catégorie">
-        {FILTERS.map(([id, label]) => <button key={id} type="button" aria-pressed={state.filter === id} onClick={() => change({ filter: id })}>{label}</button>)}
+      <div className="chips" role="group" aria-label={say("Filtrer par catégorie", "Filter by category")}>
+        {filters(lang).map(([id, label]) => <button key={id} type="button" aria-pressed={state.filter === id} onClick={() => change({ filter: id })}>{label}</button>)}
       </div>
       <div className="vresults">
-        <p role="status">{results.length ? plural(results.length, "vidéo") : "Aucun résultat"}</p>
-        {active && <button type="button" className="btn btn-ghost btn-sm" onClick={() => change({ q: "", filter: "" })}><Icon name="close" />Effacer les filtres</button>}
-        <label>Trier par
+        <p role="status">{results.length ? counted(lang)(results.length, "vidéo", "video") : say("Aucun résultat", "No results")}</p>
+        {active && <button type="button" className="btn btn-ghost btn-sm" onClick={() => change({ q: "", filter: "" })}><Icon name="close" />{say("Effacer les filtres", "Clear the filters")}</button>}
+        <label>{say("Trier par", "Sort by")}
           <select value={state.sort} onChange={(e) => change({ sort: e.target.value as State["sort"] })}>
-            <option value="recentes">Les plus récentes</option>
-            <option value="vues">Les plus regardées</option>
+            <option value="recentes">{say("Les plus récentes", "Most recent")}</option>
+            <option value="vues">{say("Les plus regardées", "Most watched")}</option>
           </select>
         </label>
       </div>
-      <h2 className="sr">Résultats</h2>
+      <h2 className="sr">{say("Résultats", "Results")}</h2>
       {results.length ? <div className="vgrid">{results.slice(0, state.shown).map((v) => <VideoCard key={v.id} video={v} />)}</div> : (
-        <div className="vempty"><Icon name="search" /><h3>Aucune vidéo trouvée</h3><p>Essayez un autre mot, ou effacez les filtres.</p></div>
+        <div className="vempty"><Icon name="search" /><h3>{say("Aucune vidéo trouvée", "No video found")}</h3><p>{say("Essayez un autre mot, ou effacez les filtres.", "Try another word, or clear the filters.")}</p></div>
       )}
-      {results.length > state.shown && <p className="vmore-row"><button type="button" className="btn btn-ghost" onClick={() => setState((s) => ({ ...s, shown: s.shown + PAGE }))}>Afficher plus de vidéos ({results.length - state.shown})</button></p>}
+      {results.length > state.shown && <p className="vmore-row"><button type="button" className="btn btn-ghost" onClick={() => setState((s) => ({ ...s, shown: s.shown + PAGE }))}>{say("Afficher plus de vidéos", "Show more videos")} ({results.length - state.shown})</button></p>}
     </>
   );
 }

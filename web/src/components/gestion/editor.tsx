@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { sendPhoto } from "@/app/gestion/contenus/actions";
 
 /** Photo réduite à 1600 points, sans les données cachées de l'appareil (lieu, date). */
@@ -61,7 +61,7 @@ export function Editor({ name, label, value, hint, rows = 16, required }: { name
     if (ask === "video") put(`\n\n${link}\n\n`); else put("[", `](${link})`, "texte du lien");
     setAsk(""); setUrl(""); setError("");
   };
-  const id = `ed-${name}`;
+  const id = useId();
   return (
     <div className="c-editor">
       <label htmlFor={id}>{label}</label>

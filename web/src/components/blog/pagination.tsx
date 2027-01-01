@@ -1,12 +1,14 @@
-import Link from "next/link";
+import { getSay } from "@/lib/lang-server";
+import Link from "@/components/link";
 
-export function BlogPagination({ page, pages, href }: { page: number; pages: number; href: (page: number) => string }) {
+export async function BlogPagination({ page, pages, href }: { page: number; pages: number; href: (page: number) => string }) {
+  const say = await getSay();
   if (pages < 2) return null;
   // Première, dernière et voisines : 1 … 4 5 6 … 12
   const shown = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) < 2);
   return (
-    <nav className="pages" aria-label="Pages du blog">
-      {page > 1 && <Link href={href(page - 1)} rel="prev">Précédent</Link>}
+    <nav className="pages" aria-label={say("Pages du blog", "Blog pages")}>
+      {page > 1 && <Link href={href(page - 1)} rel="prev">{say("Précédent", "Previous")}</Link>}
       <ol>
         {shown.map((n, i) => (
           <li key={n}>
@@ -15,7 +17,7 @@ export function BlogPagination({ page, pages, href }: { page: number; pages: num
           </li>
         ))}
       </ol>
-      {page < pages && <Link href={href(page + 1)} rel="next">Suivant</Link>}
+      {page < pages && <Link href={href(page + 1)} rel="next">{say("Suivant", "Next")}</Link>}
     </nav>
   );
 }

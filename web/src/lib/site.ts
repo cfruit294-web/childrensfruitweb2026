@@ -7,8 +7,9 @@ export const PHONE = "+225 01 01 92 80 13";
 export const WHATSAPP_CONTACT = "2250101928013";
 export const WHATSAPP_DONATION = "2250544822043";
 
-export const formatNumber = (n: number) => new Intl.NumberFormat("fr-FR").format(n);
-export const formatDate = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Abidjan" }).format(new Date(iso));
-export const formatShortDate = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Abidjan" }).format(new Date(iso));
+const locale = (lang: string) => (lang === "en" ? "en-GB" : "fr-FR");
+export const formatNumber = (n: number, lang = "fr") => new Intl.NumberFormat(locale(lang)).format(n);
+export const formatDate = (iso: string, lang = "fr") =>
+  new Intl.DateTimeFormat(locale(lang), { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Abidjan" }).format(new Date(iso));
+export const formatShortDate = (iso: string, lang = "fr") =>
+  new Intl.DateTimeFormat(locale(lang), { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Abidjan" }).format(new Date(iso));

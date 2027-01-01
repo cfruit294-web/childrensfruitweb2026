@@ -1,9 +1,12 @@
+import { speak } from "@/lib/lang";
+import { getLang } from "@/lib/lang-server";
 import Image from "next/image";
-import Link from "next/link";
-import { HOME } from "@/lib/home";
+import Link from "@/components/link";
+import { getHome } from "@/lib/home";
 
-export function HeroSection() {
-  const { title, text, image, video, buttons } = HOME.hero;
+export async function HeroSection() {
+  const lang = await getLang(), say = speak(lang);
+  const { title, text, image, video, buttons } = getHome(lang).hero;
   return (
     <section className="h-hero">
       <div className="h-hero-img">
@@ -12,7 +15,7 @@ export function HeroSection() {
       </div>
       <div className="container">
         <div className="h-hero-text">
-          <p className="h-label">« Porte ta croix et suis-moi »</p>
+          <p className="h-label">{say("« Porte ta croix et suis-moi »", "“Take up your cross and follow me”")}</p>
           <h1>{title}</h1>
           <p>{text}</p>
           <p className="actions">

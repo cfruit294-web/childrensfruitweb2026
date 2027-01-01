@@ -1,24 +1,33 @@
 [
   {
     "title": "Concert « Choisis la vie »",
+    "titleEn": "“Choose Life” concert",
     "category": "Concert gospel",
+    "categoryEn": "Gospel concert",
     "start": "2019-08-04T14:30",
     "end": "2019-08-04T18:30",
     "place": "Université FATEAC, M'Pouto, Abidjan",
+    "placeEn": "FATEAC University, M'Pouto, Abidjan",
     "text": "Deuxième grand concert de louange et d'adoration, sur le thème de Deutéronome 30:18-20.",
+    "textEn": "Our second big concert of praise and worship, on the theme of Deuteronomy 30:18-20.",
     "image": "/blog/concert-2020/concert_05.webp",
     "link": "/blog/concert-childrens-fruit-2020",
-    "linkLabel": "Lire le récit"
+    "linkLabel": "Lire le récit",
+    "linkLabelEn": "Read the story"
   },
   {
     "title": "Vacances bibliques 2019",
+    "titleEn": "Holiday Bible camp 2019",
     "category": "Vacances bibliques",
+    "categoryEn": "Holiday Bible camps",
     "start": "2019-07-29",
     "end": "2019-08-05",
     "place": "Abidjan",
     "text": "Une semaine pour apprendre, grandir dans la foi et préparer le concert.",
+    "textEn": "A week to learn, grow in faith and prepare the concert.",
     "image": "/blog/concert-2020/prep_01.webp",
     "link": "/blog/concert-childrens-fruit-2020",
-    "linkLabel": "Lire le récit"
+    "linkLabel": "Lire le récit",
+    "linkLabelEn": "Read the story"
   }
 ]

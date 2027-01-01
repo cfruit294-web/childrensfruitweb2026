@@ -1,10 +1,14 @@
+"use client";
+
+import { counted, speak } from "@/lib/lang";
+import { useLang } from "@/components/lang";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CardMenu } from "@/components/video/card-menu";
 import { CardProgress } from "@/components/video/card-progress";
 import { Icon } from "@/components/video/icon";
 import { formatNumber, formatShortDate } from "@/lib/site";
-import { plural, type VideoItem } from "@/lib/video";
+import type { VideoItem } from "@/lib/video";
 
 type Props = {
   video: VideoItem;
@@ -16,15 +20,16 @@ type Props = {
 };
 
 export function VideoCard({ video, variant = "card", number, current }: Props) {
+  const lang = useLang(), say = speak(lang);
   const sizes = variant === "row" ? "170px" : "(max-width: 640px) 80vw, (max-width: 1100px) 45vw, 340px";
   return (
     <article className={`vcard vcard-${variant}`} data-current={current || undefined}>
       <div className="vthumb">
         <Image src={video.thumbnail} alt="" fill sizes={sizes} />
         <span className="vplay"><Icon name="play" /></span>
-        {video.live === "live" ? <span className="tag tag-live">En direct</span>
-          : video.live === "upcoming" ? <span className="tag">À venir</span>
-          : video.duration && <span className="tag"><span className="sr">Durée </span>{video.duration}</span>}
+        {video.live === "live" ? <span className="tag tag-live">{say("En direct", "Live now")}</span>
+          : video.live === "upcoming" ? <span className="tag">{say("À venir", "Upcoming")}</span>
+          : video.duration && <span className="tag"><span className="sr">{say("Durée", "Length")} </span>{video.duration}</span>}
         <CardProgress id={video.id} />
       </div>
       <div className="vbody">
@@ -34,13 +39,13 @@ export function VideoCard({ video, variant = "card", number, current }: Props) {
               {number !== undefined && <span className="vnum">{number}. </span>}{video.title}
             </Link>
           </h3>
-          {variant === "film" && video.short && <p className="vshort">{video.short}</p>}
+          {variant === "film" && video.short && <p className="vshort" lang={lang === "en" && !video.shortEn ? "fr" : undefined}>{say(video.short, video.shortEn || video.short)}</p>}
           <p className="vmeta">
-            {variant !== "row" && <span className="vlabel">{video.label}</span>}
-            <span>{plural(video.views, "vue").replace(String(video.views), formatNumber(video.views))}</span>
-            <time dateTime={video.publishedAt}>{formatShortDate(video.publishedAt)}</time>
+            {variant !== "row" && <span className="vlabel">{say(video.label, video.labelEn)}</span>}
+            <span>{counted(lang)(video.views, "vue", "view").replace(String(video.views), formatNumber(video.views, lang))}</span>
+            <time dateTime={video.publishedAt}>{formatShortDate(video.publishedAt, lang)}</time>
           </p>
-          {variant === "film" && <span className="btn btn-orange btn-sm vwatch" aria-hidden="true"><Icon name="play" />Regarder</span>}
+          {variant === "film" && <span className="btn btn-orange btn-sm vwatch" aria-hidden="true"><Icon name="play" />{say("Regarder", "Watch")}</span>}
         </div>
         <CardMenu id={video.id} title={video.title} href={video.href} series={video.series} />
       </div>

@@ -59,7 +59,7 @@ export async function writeMethod(run: Q, user: User, by: User, id: number | nul
   if (active && !(before as { active?: boolean } | null)?.active) {
     // Les donateurs en attente apprennent que les instructions sont disponibles.
     const waiting = await run<{ id: number; ref: string; user_id: number | null; email: string }>("select id, ref, user_id, email from donations where status in ('pending','info_requested') and currency = $1 and not exists (select 1 from notifications n where n.donation_id = donations.id and n.title = 'Les moyens de paiement sont disponibles')", [currency]);
-    for (const d of waiting) await notifyDonor(run, d, { title: "Les moyens de paiement sont disponibles", body: `Référence : ${d.ref}. Ouvrez votre page de suivi pour les voir.`, link: trackingPath(d.ref) });
+    for (const d of waiting) await notifyDonor(run, d, (say) => ({ title: say("Les moyens de paiement sont disponibles", "The payment methods are available"), body: say(`Référence : ${d.ref}. Ouvrez votre page de suivi pour les voir.`, `Reference: ${d.ref}. Open your tracking page to see them.`), link: trackingPath(d.ref) }));
   }
   return active ? "Moyen de paiement affiché." : "Moyen de paiement enregistré, non affiché.";
 }
@@ -213,16 +213,16 @@ const LIST = {
   project: { title: "Projet ou fonds", facts: (run, args) => nameOf(run, "projects", args[0]), run: async (run, user, args, f) => {
     const id = args[0] === null ? null : Number(args[0]);
     const currency = f.raw("budget_currency") || "XOF";
-    const p = { name: f.text("name", "Nom", { max: 100, required: true }), description: f.text("description", "Description", { max: 400 }), icon: f.pick("icon", "Icône", ICONS), restricted: f.checked("restricted"), public: f.checked("public"), status: f.pick("status", "État", ["active", "paused", "closed"] as const), budget: f.raw("budget") ? f.amount("budget", currency, "Budget", 0) : 0, position: Number(f.raw("position")) || 0 };
+    const p = { name: f.text("name", "Nom", { max: 100, required: true }), description: f.text("description", "Description", { max: 400 }), name_en: f.text("name_en", "Nom en anglais", { max: 100 }), description_en: f.text("description_en", "Description en anglais", { max: 400 }), icon: f.pick("icon", "Icône", ICONS), restricted: f.checked("restricted"), public: f.checked("public"), status: f.pick("status", "État", ["active", "paused", "closed"] as const), budget: f.raw("budget") ? f.amount("budget", currency, "Budget", 0) : 0, position: Number(f.raw("position")) || 0 };
     const before = id ? await one<Project>("select * from projects where id = $1 for update", [id], run) : null;
     if (id && !before) throw new UserError("Projet introuvable.");
     if (before?.is_general && (p.status !== "active" || p.restricted)) throw new UserError("Le fonds général reste actif et non réservé.");
     if (before?.restricted && !p.restricted && (await one("select 1 from journal_lines where project_id = $1", [id], run))) throw new UserError("Ce fonds a déjà reçu de l'argent réservé : il doit le rester.");
     const slug = `${p.name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50)}-${newToken().slice(0, 4).toLowerCase()}`;
-    const values = [p.name, p.description, p.icon, p.restricted, p.public, p.status, p.budget, currency, Math.trunc(p.position)];
+    const values = [p.name, p.description, p.icon, p.restricted, p.public, p.status, p.budget, currency, Math.trunc(p.position), p.name_en, p.description_en];
     const row = id
-      ? await one<{ id: number }>("update projects set name=$1, description=$2, icon=$3, restricted=$4, public=$5, status=$6, budget=$7, budget_currency=$8, position=$9 where id=$10 returning id", [...values, id], run)
-      : await one<{ id: number }>("insert into projects (name, description, icon, restricted, public, status, budget, budget_currency, position, slug) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id", [...values, slug], run);
+      ? await one<{ id: number }>("update projects set name=$1, description=$2, icon=$3, restricted=$4, public=$5, status=$6, budget=$7, budget_currency=$8, position=$9, name_en=$10, description_en=$11 where id=$12 returning id", [...values, id], run)
+      : await one<{ id: number }>("insert into projects (name, description, icon, restricted, public, status, budget, budget_currency, position, name_en, description_en, slug) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id", [...values, slug], run);
     await audit(run, user, id ? "Projet modifié" : "Projet créé", "project", row!.id, before ?? null, p);
     return "Projet enregistré.";
   } },
@@ -252,7 +252,7 @@ const LIST = {
     if (r?.status !== "draft") throw new UserError("Ce rapport a déjà changé d'état. Rechargez la page.");
     await run("update published_reports set status = 'published', published_at = now(), published_by = $2 where id = $1", [id, by.id]);
     await audit(run, by, "Rapport publié", "member_report", id, { status: r.status }, { status: "published" });
-    for (const u of await membersWith(run, r.kind)) await notifyMember(run, u, { title: `Nouveau ${REPORT_KINDS[r.kind].toLowerCase()}`, body: r.title, link: `/espace/rapports/${id}` });
+    for (const u of await membersWith(run, r.kind)) await notifyMember(run, u, (say) => ({ title: say(`Nouveau ${REPORT_KINDS[r.kind].toLowerCase()}`, r.kind === "finance" ? "New financial report" : "New activity report"), body: r.title, link: `/espace/rapports/${id}` }));
     return "Rapport publié pour les membres autorisés.";
   } },
 } satisfies Record<string, Operation>;

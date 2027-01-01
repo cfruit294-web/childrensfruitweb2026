@@ -2,8 +2,8 @@ import "server-only";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Marked } from "marked";
-import { cache, use } from "react";
-import { BLOG_CATEGORIES, isBlogCategory, type BlogCategory } from "@/lib/blog-categories";
+import { cache } from "react";
+import { BLOG_CATEGORIES, blogCategory, isBlogCategory, type BlogCategory } from "@/lib/blog-categories";
 import type { ArticleData, ArticleText } from "@/lib/content-types";
 import { liveContents } from "@/lib/live-contents";
 import { SITE_NAME } from "@/lib/site";
@@ -14,7 +14,7 @@ const DIR = path.join(process.cwd(), "src/content/blog");
 const PREVIEW = process.env.NODE_ENV === "development" || process.env.VERCEL_ENV === "preview";
 export const PER_PAGE = 6;
 
-export type Text = { title: string; subtitle: string; excerpt: string; html: string; minutes: number; seoTitle: string; seoDescription: string };
+export type Text = { title: string; subtitle: string; excerpt: string; html: string; minutes: number; imageAlt?: string; seoTitle: string; seoDescription: string };
 export type Article = {
   slug: string;
   /** Un post est court : pas de sous-titre ni de version anglaise. */
@@ -76,7 +76,7 @@ function readFile(file: string) {
   };
   const html = render(match[2].trim());
   const title = need("title"), excerpt = need("excerpt");
-  const text: Text = { title, excerpt, subtitle: meta.subtitle ?? "", html, minutes: minutesOf(html), seoTitle: meta.seoTitle || title, seoDescription: meta.seoDescription || excerpt };
+  const text: Text = { title, excerpt, subtitle: meta.subtitle ?? "", html, minutes: minutesOf(html), imageAlt: meta.imageAlt, seoTitle: meta.seoTitle || title, seoDescription: meta.seoDescription || excerpt };
   return { meta, need, text };
 }
 
@@ -132,30 +132,29 @@ const merge = (rows: Awaited<ReturnType<typeof liveContents>>) => {
 };
 export const loadArticles = cache(async () => merge(await liveContents()));
 const forFooter = cache(() => loadArticles().catch(() => merge([])));
-/** Pour le pied de page, qui n'attend pas : une panne de la base ne doit jamais bloquer une page. */
-// eslint-disable-next-line react-hooks/rules-of-hooks
-export const getArticles = (): Article[] => use(forFooter());
+/** Pour le pied de page : une panne de la base ne doit jamais bloquer une page. */
+export const getArticles = (): Promise<Article[]> => forFooter();
 
 export const getArticle = async (slug: string) => (await loadArticles()).find((a) => a.slug === slug);
 
 export async function findArticles({ q, category, page }: { q: string; category?: BlogCategory; page: number }) {
   const words = normalize(q).split(/\s+/).filter(Boolean);
-  const inTitle = (a: Article) => words.every((w) => normalize(a.fr.title).includes(w));
+  const inTitle = (a: Article) => words.every((w) => normalize(`${a.fr.title} ${a.en?.title ?? ""}`).includes(w));
   const found = (await loadArticles())
     .filter((a) => !category || a.categories.includes(category))
     .filter((a) => {
       if (!words.length) return true;
-      const text = normalize([a.fr.title, a.fr.subtitle, a.fr.excerpt, a.author, ...a.tags, ...a.categories.map((c) => BLOG_CATEGORIES[c]), a.fr.html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, " "), a.en?.title].join(" "));
+      const text = normalize([a.fr.title, a.fr.subtitle, a.fr.excerpt, a.author, ...a.tags, ...a.categories.map((c) => BLOG_CATEGORIES[c]), a.fr.html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, " "), a.en?.title, a.en?.excerpt, a.en?.html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, " "), ...a.categories.map((c) => blogCategory("en", c))].join(" "));
       return words.every((w) => text.includes(w));
     })
     .sort((a, b) => (words.length ? Number(inTitle(b)) - Number(inTitle(a)) : 0));
   return { total: found.length, pages: Math.max(1, Math.ceil(found.length / PER_PAGE)), items: found.slice((page - 1) * PER_PAGE, page * PER_PAGE) };
 }
 
-export async function countCategories() {
+export async function countCategories(lang: "fr" | "en" = "fr") {
   const articles = await loadArticles();
   return Object.entries(BLOG_CATEGORIES)
-    .map(([id, label]) => ({ id: id as BlogCategory, label, count: articles.filter((a) => a.categories.some((c) => c === id)).length }))
+    .map(([id]) => ({ id: id as BlogCategory, label: blogCategory(lang, id as BlogCategory), count: articles.filter((a) => a.categories.some((c) => c === id)).length }))
     .filter((c) => c.count);
 }
 

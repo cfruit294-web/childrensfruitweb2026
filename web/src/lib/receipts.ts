@@ -124,7 +124,7 @@ export async function issuePdf(receiptId: number): Promise<string> {
     const fileId = await saveFile(run, "receipt", { name: `Décharge ${r.number}.pdf`, mime: "application/pdf", data });
     await run("update receipts set file_id = $2::uuid where id = $1", [r.id, fileId]);
     const d = await one<{ id: number; ref: string; user_id: number | null; email: string }>("select id, ref, user_id, email from donations where id = $1", [r.donation_id], run);
-    await notifyDonor(run, d!, { title: "Votre décharge de don est disponible", body: `Décharge numéro ${r.number}.`, link: trackingPath(d!.ref), fileId });
+    await notifyDonor(run, d!, (say) => ({ title: say("Votre décharge de don est disponible", "Your donation receipt is available"), body: say(`Décharge numéro ${r.number}.`, `Receipt number ${r.number}. The document is in French.`), link: trackingPath(d!.ref), fileId }));
     return fileId;
   });
 }

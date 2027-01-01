@@ -8,18 +8,19 @@ import { getAccount, linkApproval, post } from "@/lib/accounting";
 import { attempt, staff } from "@/lib/action";
 import { close, propose, sign } from "@/lib/approvals";
 import { audit } from "@/lib/audit";
-import { closeAllSessions, getUser, hashPassword, newToken, sha256 } from "@/lib/auth";
+import { closeAllSessions, getUser, hashPassword, newToken, sha256, limit } from "@/lib/auth";
 import { one, tx, type Q } from "@/lib/db";
 import { DONOR_TYPES, type DonorType } from "@/lib/donation-labels";
 import { askDonor, cancelDonation, createIntention, lockDonation } from "@/lib/donations";
 import { UserError } from "@/lib/errors";
 import { readExcel, readUpload, saveFile } from "@/lib/files";
 import { getYear } from "@/lib/fiscal";
+import { storageReady, tryStorage } from "@/lib/storage";
 import { reader } from "@/lib/form";
 import { decimalsOf, parseMoney } from "@/lib/money";
-import { flushMail, mailOnly, mailReady, notifyMember, notifyStaff } from "@/lib/notify";
+import { flushMail, mailOnly, mailReady, notifyMember, notifyStaff, trySend } from "@/lib/notify";
 import { CLEAR_TOTP } from "@/lib/login";
-import { can, isRole, isStaff, type Role, type User } from "@/lib/permissions";
+import { can, FUNCTIONS, isFn, isRole, isStaff, type Role, type User } from "@/lib/permissions";
 import { activeProject, lockExpense, needDocument, writeMethod } from "@/lib/operations";
 import { issuePdf, issuePending } from "@/lib/receipts";
 import { getSetting, nextNumber, saveSetting, type Settings } from "@/lib/settings";
@@ -272,15 +273,17 @@ export async function importBook(yearId: number, fd: FormData) {
 }
 
 // ─── Équipe et réglages ───
-/** Changer une personne qui signe affaiblirait le contrôle en silence : le Président et les super administrateurs sont prévenus. */
-async function warnSigners(run: Q, user: User, name: string, roles: Role[]) {
-  if (!roles.some((r) => r === "finance" || r === "president" || r === "super_admin")) return;
-  for (const p of ["approvals.confirm", "approvals.validate"] as const) await notifyStaff(run, p, { title: "Accès d'un signataire modifié", body: `${name}, par ${user.name}. Si ce changement n'est pas normal, réagissez vite.`, link: "/gestion/notifications" });
+/** Changer une personne qui signe affaiblirait le contrôle en silence : les trois signataires et les super administrateurs sont prévenus. */
+/** Cette personne signe des comptes ou des certificats. */
+const isSigner = async (run: Q, id: number) => Boolean(await one("select 1 from user_functions where user_id = $1 and revoked_at is null and function <> 'courses'", [id], run));
+async function warnSigners(run: Q, user: User, name: string, roles: Role[], signer = false) {
+  if (!signer && !roles.some((r) => r === "finance" || r === "president" || r === "super_admin")) return;
+  await notifyStaff(run, ["approvals.submit", "approvals.confirm", "approvals.validate", "users.manage"], { title: "Accès d'un signataire modifié", body: `${name}, par ${user.name}. Si ce changement n'est pas normal, réagissez vite.`, link: "/gestion/notifications" });
 }
 export async function inviteUser(fd: FormData) {
   return staff("users.manage", async (user) => {
     const f = reader(fd), email = f.email(), role = f.raw("role"), name = f.text("name", "Nom", { max: 120, required: true });
-    if (!isRole(role)) throw new UserError("Choisissez un rôle.");
+    if (!isRole(role) || role === "student") throw new UserError("Choisissez un rôle.");
     const r = await tx(async (run) => {
       if (await one("select 1 from users where email = $1", [email], run)) throw new UserError("Cette personne a déjà un compte : changez son rôle dans la liste.");
       await audit(run, user, "Membre invité", "user", email, null, { role, canVerify: f.checked("can_verify") });
@@ -298,10 +301,12 @@ export async function updateUser(id: number, fd: FormData) {
     if (id === user.id && (role !== "super_admin" || !active)) throw new UserError("Vous ne pouvez pas retirer vos propres droits.");
     const before = await one<{ role: Role; active: boolean; can_verify: boolean; email: string; name: string }>("select role, active, can_verify, email, name from users where id = $1 for update", [id], run);
     if (!before) throw new UserError("Compte introuvable.");
+    if (role === "student" && before.role !== "student") throw new UserError("Un étudiant s'inscrit lui-même à une formation.");
+    const held = await isSigner(run, id); // quitter l'équipe les retire
     await run("update users set role = $2, active = $3, can_verify = $4, approved_at = case when $5 then coalesce(approved_at, now()) else approved_at end where id = $1", [id, role, active, verifyRight, isStaff({ role })]);
     if (id !== user.id) await closeAllSessions(id, run);
     await audit(run, user, "Droits modifiés", "user", id, { role: before.role, active: before.active, can_verify: before.can_verify }, { role, active, can_verify: verifyRight });
-    if (role !== before.role || active !== before.active) await warnSigners(run, user, before.name, [role, before.role]);
+    if (role !== before.role || active !== before.active) await warnSigners(run, user, before.name, [role, before.role], held);
     // L'adresse d'un compte partenaire n'a jamais été contrôlée : son mot de passe actuel ne doit pas ouvrir la gestion.
     if (isStaff(before) || !isStaff({ role })) return "Droits enregistrés.";
     await run(`update users set password_hash = $2, ${CLEAR_TOTP} where id = $1`, [id, await hashPassword(newToken())]);
@@ -309,6 +314,30 @@ export async function updateUser(id: number, fd: FormData) {
     const link = await invite(run, user, { email: before.email, name: before.name, role: "partner", canVerify: false, donor: null, reset: id });
     return { ...link, ok: `Droits enregistrés. Par sécurité, l'ancien mot de passe ne marche plus. ${link.ok}` };
   }); after(flushMail); return r; });
+}
+/** Fondateur, protection de l'enfance, administrateur signataire, responsable des formations. */
+export async function setFunction(id: number, grant: boolean, fd: FormData) {
+  return staff("users.manage", async (user) => {
+    const fn = reader(fd).raw("function");
+    if (!isFn(fn)) throw new UserError("Choisissez une fonction.");
+    await tx(async (run) => {
+      const u = await one<{ id: number; email: string; name: string; role: Role; active: boolean }>("select id, email, name, role, active from users where id = $1 for update", [id], run);
+      if (!u) throw new UserError("Compte introuvable.");
+      if (grant) {
+        if (!u.active || !isStaff(u)) throw new UserError("Donnez d'abord à cette personne un rôle dans l'équipe, par exemple « Membre de l'équipe ».");
+        const holder = await one<{ name: string }>("select p.name from user_functions x join users p on p.id = x.user_id where x.function = $1 and x.revoked_at is null and (x.user_id = $2 or $1 <> 'courses')", [fn, id], run);
+        if (holder) throw new UserError(`${holder.name} a déjà la fonction « ${FUNCTIONS[fn]} ». Retirez-la d'abord.`);
+        await run("insert into user_functions (user_id, function, granted_by) values ($1, $2, $3)", [id, fn, user.id]);
+      } else if (!(await one("update user_functions set revoked_at = now(), revoked_by = $3 where user_id = $1 and function = $2 and revoked_at is null returning id", [id, fn, user.id], run))) throw new UserError("Cette personne n'a pas cette fonction.");
+      await audit(run, user, grant ? "Fonction attribuée" : "Fonction retirée", "user", id, null, { fonction: FUNCTIONS[fn] });
+      if (fn !== "courses") await warnSigners(run, user, `${u.name} (${FUNCTIONS[fn]})`, [], true);
+      // Un lien de mot de passe créé avant ne doit pas ouvrir le compte d'un signataire.
+      if (grant && fn !== "courses") await run("update invites set used_at = now() where user_id = $1 and kind = 'reset' and used_at is null", [id]);
+      if (id !== user.id) await notifyMember(run, u, { title: grant ? "Nouvelle fonction" : "Fonction retirée", body: FUNCTIONS[fn], link: "/gestion" });
+    });
+    after(flushMail);
+    return grant ? "Fonction attribuée." : "Fonction retirée.";
+  });
 }
 /** Téléphone et codes de secours perdus. À faire seulement après avoir reconnu la personne. */
 export async function dropTwofa(id: number) {
@@ -319,8 +348,8 @@ export async function dropTwofa(id: number) {
       if (!u) throw new UserError("La double authentification n'est pas active sur ce compte.");
       await closeAllSessions(id, run);
       await audit(run, user, "Double authentification retirée par l'équipe", "user", id);
-      await warnSigners(run, user, u.name, [u.role]);
-      await notifyMember(run, u, { title: "Double authentification retirée", body: "Notre équipe l'a retirée de votre compte. Si vous ne l'avez pas demandé, contactez-nous vite." });
+      await warnSigners(run, user, u.name, [u.role], await isSigner(run, id));
+      await notifyMember(run, u, (say) => ({ title: say("Double authentification retirée", "Two-step verification removed"), body: say("Notre équipe l'a retirée de votre compte. Si vous ne l'avez pas demandé, contactez-nous vite.", "Our team removed it from your account. If you did not ask for this, contact us right away.") }));
     });
     after(flushMail);
     return "Double authentification retirée. La personne peut l'activer à nouveau dans son profil.";
@@ -332,8 +361,12 @@ export async function resetUser(id: number) {
       const u = await one<{ email: string; name: string; role: Role }>("select email, name, role from users where id = $1 and active", [id], run);
       if (!u) throw new UserError("Ce compte n'est pas actif.");
       await audit(run, user, "Lien de mot de passe créé", "user", id);
-      await warnSigners(run, user, u.name, [u.role]);
-      return invite(run, user, { ...u, role: "partner", canVerify: false, donor: null, reset: id });
+      const signer = await isSigner(run, id);
+      // Sinon, la personne qui crée le lien pourrait entrer dans le compte et signer à la place d'un autre.
+      if (signer && !mailReady()) throw new UserError("Cette personne signe des documents : son lien part seulement à son adresse e-mail. Activez d'abord l'envoi d'e-mails.");
+      await warnSigners(run, user, u.name, [u.role], signer);
+      const made = await invite(run, user, { ...u, role: "partner", canVerify: false, donor: null, reset: id });
+      return signer ? { ok: `Le lien part à ${u.email}. Il n'est pas affiché ici, car cette personne signe des documents.` } : made;
     });
     after(flushMail);
     return r;
@@ -385,6 +418,20 @@ export async function saveExpenseSettings(fd: FormData) {
     return "Règles enregistrées.";
   }));
 }
+export async function saveMediaSettings(fd: FormData) {
+  return staff("settings.manage", (user) => tx(async (run) => {
+    const f = reader(fd), size = (k: string, label: string, max: number) => { const n = Number(f.raw(k)); if (!Number.isInteger(n) || n < 1 || n > max) throw new UserError(`${label} : indiquez un nombre entre 1 et ${max}.`); return n; };
+    await change(user, run, "media", { video: size("video", "Vidéo MP4", 5000), pdf: size("pdf", "PDF", 500) });
+    return "Limites enregistrées.";
+  }));
+}
+export async function testStorage() {
+  return staff("settings.manage", async () => {
+    if (!storageReady()) throw new UserError("Le stockage des fichiers n'est pas réglé sur le serveur.");
+    try { await tryStorage(); } catch (e) { console.error("[stockage]", (e as Error).message); throw new UserError("Le stockage a refusé l'essai. Vérifiez le nom du bucket et les clés Cloudflare R2."); }
+    return "Le stockage marche : un petit fichier a été écrit, relu puis effacé.";
+  });
+}
 export async function saveCurrency(fd: FormData) {
   return staff("settings.manage", (user) => tx(async (run) => {
     const f = reader(fd), code = f.raw("code").toUpperCase(), active = f.checked("active");
@@ -404,10 +451,19 @@ export async function retryMail() {
     return `${r.sent} e-mail(s) envoyé(s), ${r.failed} échec(s).`;
   });
 }
+/** Un message d'essai, seulement à l'adresse de la personne connectée. */
+export async function testMail() {
+  return staff("settings.manage", async (user) => {
+    await limit("essai-mail", String(user.id), 5, 15);
+    const problem = await trySend(user.email, "Essai d'envoi", "Ce message confirme que le site peut envoyer des e-mails.");
+    if (problem) throw new UserError(problem);
+    return `Message accepté par le serveur, pour ${user.email}. Regardez aussi dans les indésirables.`;
+  });
+}
 /** Marque une notification comme lue, puis ouvre la page concernée. */
 export async function openNote(id: number) {
   const user = await getUser();
-  if (!user) redirect("/connexion");
+  if (!user) redirect("/gestion/connexion");
   const link = Number.isSafeInteger(id) ? (await tx((run) => run<{ link: string }>("update notifications set read_at = coalesce(read_at, now()) where id = $1 and user_id = $2 and not for_donor returning link", [id, user.id])))[0]?.link : "";
   revalidatePath("/gestion", "layout");
   redirect(link && /^\/(?![/\\])/.test(link) ? link : "/gestion/notifications");

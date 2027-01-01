@@ -8,9 +8,9 @@ import { one, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import type { reader } from "@/lib/form";
 import { notifyMember, notifyStaff } from "@/lib/notify";
-import { can, type Role, type User } from "@/lib/permissions";
+import { can, STAFF_SQL, type Role, type User } from "@/lib/permissions";
 import { getSetting } from "@/lib/settings";
-import { CATEGORY_IDS, slugify } from "@/lib/video";
+import { CATEGORY_IDS, slugify, youtubeId } from "@/lib/video";
 import { findVideo } from "@/lib/youtube";
 
 type Form = ReturnType<typeof reader>;
@@ -75,7 +75,7 @@ export async function adopt(run: Q, user: User, kind: "article" | "video", key: 
   return id;
 }
 export async function addVideo(run: Q, user: User, link: string, inChannel: (id: string) => Promise<boolean>): Promise<number> {
-  const key = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&#/].*)?$/.exec(link)?.[1];
+  const key = youtubeId(link);
   if (!key) throw new UserError("Collez le lien d'une vidéo YouTube, par exemple https://youtu.be/…");
   if (await one("select 1 from contents where kind = 'video' and slug = $1", [key], run)) throw new UserError("Cette vidéo est déjà gérée ici. Cherchez-la dans la liste.");
   const v = await findVideo(key);
@@ -143,7 +143,7 @@ export async function deleteDraft(run: Q, user: User, id: number) {
   await audit(run, user, `${CONTENT_KINDS[c.kind]} : brouillon supprimé`, "content", id, { title: titleOf(c.draft) });
 }
 /** Comptes actifs qui peuvent écrire et donner leur accord. */
-export const writers = async (run: Q) => (await run<{ role: Role; can_verify: boolean }>("select role, can_verify from users where active and role not in ('partner','volunteer')")).filter((u) => can(u, "content.write")).length;
+export const writers = async (run: Q) => (await run<{ role: Role; can_verify: boolean }>(`select role, can_verify from users where active and role in ${STAFF_SQL}`)).filter((u) => can(u, "content.write")).length;
 
 export function stateOf(c: Pick<ContentRow, "state" | "online" | "live" | "note" | "draft">): [badge: string, label: string] {
   if (c.state === "submitted") return ["submitted", "Attend un accord"];

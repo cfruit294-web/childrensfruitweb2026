@@ -1,5 +1,7 @@
 "use client";
 
+import { speak } from "@/lib/lang";
+import { useLang } from "@/components/lang";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/video/icon";
 import { canResume, saveProgress, useLibrary } from "@/lib/library";
@@ -12,6 +14,7 @@ const send = (frame: HTMLIFrameElement | null, message: object) =>
 
 /** Lecteur YouTube. Il signale l'avancement par messages, sans charger de script externe. */
 export function VideoPlayer({ id, title, embeddable, seconds }: { id: string; title: string; embeddable: boolean; seconds: number }) {
+  const lang = useLang(), say = speak(lang);
   const frame = useRef<HTMLIFrameElement>(null);
   const asked = useRef(false);
   const [ready, setReady] = useState(false);
@@ -73,12 +76,12 @@ export function VideoPlayer({ id, title, embeddable, seconds }: { id: string; ti
   if (!embeddable) {
     return (
       <div className="player player-off">
-        <p>Cette vidéo se regarde uniquement sur YouTube.</p>
-        <a className="btn btn-orange" href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noopener noreferrer" onClick={() => saveProgress(id, 0, seconds)}>Regarder sur YouTube</a>
+        <p>{say("Cette vidéo se regarde uniquement sur YouTube.", "This video can only be watched on YouTube.")}</p>
+        <a className="btn btn-orange" href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noopener noreferrer" onClick={() => saveProgress(id, 0, seconds)}>{say("Regarder sur YouTube", "Watch on YouTube")}</a>
       </div>
     );
   }
-  const params = new URLSearchParams({ rel: "0", enablejsapi: "1", playsinline: "1", hl: "fr" });
+  const params = new URLSearchParams({ rel: "0", enablejsapi: "1", playsinline: "1", hl: lang });
   return (
     <div className="player">
       <iframe
@@ -89,7 +92,7 @@ export function VideoPlayer({ id, title, embeddable, seconds }: { id: string; ti
         allowFullScreen
       />
       {entry && resumable && ready && !started && (
-        <button type="button" className="btn btn-orange resume" onClick={() => resumeAt(entry.time)}><Icon name="play" />Reprendre à {clock(entry.time)}</button>
+        <button type="button" className="btn btn-orange resume" onClick={() => resumeAt(entry.time)}><Icon name="play" />{say("Reprendre à", "Resume at")} {clock(entry.time)}</button>
       )}
     </div>
   );

@@ -23,7 +23,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   return (
     <>
       <div className="a-welcome"><div><h1>{hour >= 18 || hour < 4 ? "Bonsoir" : "Bonjour"}, {user.name} !</h1><p>Voici un aperçu des activités et des finances de Children&apos;s Fruit.</p></div>{(gifts || books) && <PeriodBar path={PATH} params={p} period={period} />}</div>
-      {!user.twofa && <p className="note note-warn">Votre compte n&apos;a pas encore la double authentification. Même avec votre mot de passe, un voleur serait bloqué. <Link href="/espace/profil#securite">L&apos;activer</Link></p>}
       <Suspense key={JSON.stringify([period.from, period.to])} fallback={<Skeleton rows={2} />}><Numbers user={user} period={period} /></Suspense>
       {(gifts || books) && <Suspense key={JSON.stringify(p)} fallback={<Skeleton rows={2} />}><Charts p={p} period={period} /></Suspense>}
       {gifts && <Suspense fallback={<Skeleton />}><RecentGifts /></Suspense>}

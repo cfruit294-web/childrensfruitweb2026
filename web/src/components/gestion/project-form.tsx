@@ -15,6 +15,7 @@ export const ProjectForm = ({ p, currencies }: { p?: Project; currencies: Curren
       <Select label="Icône" name="icon" options={ICONS} defaultValue={p?.icon} /><Field label="Ordre d'affichage" name="position" type="number" defaultValue={p?.position ?? 10} />
     </div>
     <Area label="Description" name="description" maxLength={400} defaultValue={p?.description} />
+    <Field label="Nom en anglais (facultatif)" name="name_en" maxLength={100} defaultValue={p?.name_en} hint="Pour le site en anglais. Vide : le nom français s'affiche." /><Area label="Description en anglais (facultatif)" name="description_en" maxLength={400} defaultValue={p?.description_en} />
     <Check name="restricted" defaultChecked={p ? p.restricted : true} label="Fonds réservé : l'argent reçu ne sert qu'à ce projet" /><Check name="public" defaultChecked={p ? p.public : true} label="Proposer ce projet sur la page de don" />
   </ActionForm>
 );

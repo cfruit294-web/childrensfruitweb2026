@@ -1,5 +1,6 @@
 import "server-only";
 import type { AccessSetting } from "@/lib/access-rules";
+import type { CertificateModel } from "@/lib/certificate-types";
 import { one, q, type Q } from "@/lib/db";
 
 export type Settings = {
@@ -11,6 +12,9 @@ export type Settings = {
   access: AccessSetting;
   /** Nombre de comptes nécessaires pour publier un article, un post ou une vidéo. */
   publishing: { accounts: 1 | 2 };
+  certificate: CertificateModel;
+  /** Taille maximale d'un fichier de leçon, en Mo. */
+  media: { video: number; pdf: number };
   donation: { suggested: Record<string, number[]> };
 };
 

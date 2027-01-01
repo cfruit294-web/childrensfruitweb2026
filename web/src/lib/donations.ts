@@ -9,6 +9,7 @@ import { saveFile, type Upload } from "@/lib/files";
 import type { reader } from "@/lib/form";
 import { amountInWords } from "@/lib/words";
 import { decimalsOf, formatMoney } from "@/lib/money";
+import type { Lang } from "@/lib/lang";
 import { notifyDonor, notifyStaff } from "@/lib/notify";
 import type { User } from "@/lib/permissions";
 import { getSetting, nextNumber } from "@/lib/settings";
@@ -16,13 +17,13 @@ import { DONOR_TYPES, FREQUENCIES, type DonationStatus, type DonorType, type Fre
 
 export type Donation = {
   id: number; ref: string; donor_id: number; user_id: number | null; name: string; email: string; phone: string; country: string; city: string; organization: string; donor_type: DonorType;
-  amount: number; currency: string; project_id: number; project: string; purpose: string; message: string; frequency: Frequency; anonymous: boolean;
+  amount: number; currency: string; project_id: number; project: string; project_en: string; purpose: string; message: string; frequency: Frequency; anonymous: boolean;
   status: DonationStatus; status_note: string; received_amount: number | null; received_currency: string | null; received_on: string | null; account_id: number | null; account: string | null; channel: string; tx_ref: string;
   verified_by_name: string | null; verified_at: Date | null; entry_id: number | null; created_at: Date;
   receipt_id: number | null; receipt_number: string | null; receipt_file: string | null; receipt_revoked: Date | null;
   /** Une demande de vérification attend ses signatures. */ validating: boolean;
 };
-export const DONATION_SQL = `select d.*, p.name project, a.name account, u.name verified_by_name, r.id receipt_id, r.number receipt_number, r.file_id receipt_file, r.revoked_at receipt_revoked,
+export const DONATION_SQL = `select d.*, p.name project, p.name_en project_en, a.name account, u.name verified_by_name, r.id receipt_id, r.number receipt_number, r.file_id receipt_file, r.revoked_at receipt_revoked,
   exists (select 1 from approvals q where q.op = 'donation' and q.args->>0 = d.id::text and q.status in ('prepared','submitted','confirmed')) validating
   from donations d join projects p on p.id = d.project_id left join accounts a on a.id = d.account_id left join users u on u.id = d.verified_by left join receipts r on r.donation_id = d.id`;
 export const getDonation = (field: "id" | "ref", value: number | string, run: Q = q) => one<Donation>(`${DONATION_SQL} where d.${field} = $1`, [value], run);
@@ -49,7 +50,7 @@ export async function findOrCreateDonor(run: Q, d: { email: string; name: string
 }
 
 /** Une intention est une promesse : elle ne touche jamais la comptabilité. */
-export async function createIntention(run: Q, f: ReturnType<typeof reader>, by: User | null, own: boolean): Promise<{ ref: string; id: number }> {
+export async function createIntention(run: Q, f: ReturnType<typeof reader>, by: User | null, own: boolean, lang: Lang = "fr"): Promise<{ ref: string; id: number }> {
   const currency = f.raw("currency");
   if (!(await one("select 1 from currencies where code = $1 and active", [currency], run))) throw new UserError("Devise : choisissez une option de la liste.");
   const project = f.id("project_id", "Projet soutenu");
@@ -67,19 +68,19 @@ export async function createIntention(run: Q, f: ReturnType<typeof reader>, by: 
   const donor = await findOrCreateDonor(run, d);
   const ref = newRef();
   const row = await one<{ id: number }>(
-    `insert into donations (ref, request_key, donor_id, user_id, name, email, phone, country, city, organization, donor_type, amount, currency, project_id, purpose, message, frequency, anonymous, created_by)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) returning id`,
+    `insert into donations (ref, request_key, donor_id, user_id, name, email, phone, country, city, organization, donor_type, amount, currency, project_id, purpose, message, frequency, anonymous, created_by, lang)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) returning id`,
     [ref, f.key(), donor, own && by ? by.id : null, d.name, email, d.phone, d.country, d.city, d.organization, d.type, amount, currency, project,
-      f.text("purpose", "Précision", { max: 200 }), f.text("message", "Message", { max: 1000 }), f.pick("frequency", "Fréquence", Object.keys(FREQUENCIES) as Frequency[]), f.checked("anonymous"), by?.id ?? null], run,
+      f.text("purpose", "Précision", { max: 200 }), f.text("message", "Message", { max: 1000 }), f.pick("frequency", "Fréquence", Object.keys(FREQUENCIES) as Frequency[]), f.checked("anonymous"), by?.id ?? null, lang], run,
   );
   const id = row!.id;
   await audit(run, by, "Intention de don créée", "donation", id, null, { ref, amount, currency, project: p.name });
   const donation = { id, user_id: own && by ? by.id : null, email };
   const hasMethod = await one("select 1 from payment_methods where active and currency = $1", [currency], run);
-  await notifyDonor(run, donation, {
-    title: "Votre intention de don est enregistrée", link: trackingPath(ref),
-    body: `Référence : ${ref}. Montant annoncé : ${formatMoney(amount, currency)}. ${hasMethod ? "Les moyens de paiement disponibles sont sur votre page de suivi." : "Notre équipe vous contactera avec les moyens de paiement disponibles."}`,
-  });
+  await notifyDonor(run, donation, (say, l) => ({
+    title: say("Votre intention de don est enregistrée", "Your pledge has been recorded"), link: trackingPath(ref),
+    body: `${say("Référence :", "Reference:")} ${ref}. ${say("Montant annoncé :", "Amount pledged:")} ${formatMoney(amount, currency, l)}. ${hasMethod ? say("Les moyens de paiement disponibles sont sur votre page de suivi.", "The available payment methods are on your tracking page.") : say("Notre équipe vous contactera avec les moyens de paiement disponibles.", "Our team will contact you with the available payment methods.")}`,
+  }));
   await notifyStaff(run, "donations.manage", { title: "Nouvelle intention de don", body: `${d.name}, ${formatMoney(amount, currency)}, ${p.name}`, link: `/gestion/dons/${id}`, donationId: id });
   return { ref, id };
 }
@@ -102,7 +103,7 @@ export async function submitProof(run: Q, donationId: number, f: ReturnType<type
   await run("insert into donation_proofs (donation_id, file_id, tx_ref, paid_on, amount, currency, channel) values ($1, $2::uuid, $3, $4::date, $5, $6, $7)", [d.id, fileId, txRef, paidOn, amount, currency, channel]);
   await run("update donations set status = 'proof_submitted', status_note = '' where id = $1", [d.id]);
   await audit(run, by, "Preuve de paiement envoyée", "donation", d.id, { status: d.status }, { status: "proof_submitted", amount, currency, txRef });
-  await notifyDonor(run, d, { title: "Nous avons reçu votre preuve de paiement", body: `Référence : ${d.ref}. Notre équipe va vérifier que l'argent est bien arrivé.`, link: trackingPath(d.ref) });
+  await notifyDonor(run, d, (say) => ({ title: say("Nous avons reçu votre preuve de paiement", "We have received your proof of payment"), body: say(`Référence : ${d.ref}. Notre équipe va vérifier que l'argent est bien arrivé.`, `Reference: ${d.ref}. Our team will check that the money has arrived.`), link: trackingPath(d.ref) }));
   await notifyStaff(run, "donations.manage", { title: "Preuve de paiement à vérifier", body: `${d.name}, ${formatMoney(amount, currency)} (${d.ref})`, link: `/gestion/dons/${d.id}`, donationId: d.id });
 }
 
@@ -116,7 +117,7 @@ export async function askDonor(run: Q, user: User, id: number, kind: "reject" | 
   if (kind === "reject") await run("update donation_proofs set status = 'rejected', reason = $2, reviewed_by = $3, reviewed_at = now() where donation_id = $1 and status = 'submitted'", [id, reason, user.id]);
   await run("update donations set status = $2, status_note = $3 where id = $1", [id, status, reason]);
   await audit(run, user, kind === "reject" ? "Preuve refusée" : "Informations demandées", "donation", id, { status: d.status }, { status, reason });
-  await notifyDonor(run, d, { title: kind === "reject" ? "Votre preuve de paiement n'a pas pu être acceptée" : "Nous avons besoin d'une précision sur votre don", body: `${reason} (référence ${d.ref})`, link: trackingPath(d.ref) });
+  await notifyDonor(run, d, (say) => ({ title: kind === "reject" ? say("Votre preuve de paiement n'a pas pu être acceptée", "Your proof of payment could not be accepted") : say("Nous avons besoin d'une précision sur votre don", "We need more information about your donation"), body: `${reason} (${say("référence", "reference")} ${d.ref})`, link: trackingPath(d.ref) }));
 }
 
 export type Verification = { amount: number; currency: string; date: string; accountId: number; channel: string; txRef: string };
@@ -154,7 +155,7 @@ export async function verify(run: Q, user: User, id: number, v: Verification, by
   };
   const receipt = await one<{ id: number }>("insert into receipts (number, donation_id, data, issued_by) values ($1, $2, $3::jsonb, $4) returning id", [number, id, JSON.stringify(data), by.id], run);
   await audit(run, by, "Décharge émise", "receipt", receipt!.id, null, { number, ref: d.ref });
-  await notifyDonor(run, d, { title: "Votre don est confirmé", body: `Nous avons bien reçu ${formatMoney(v.amount, v.currency)}. Merci ! Votre décharge porte le numéro ${number}.`, link: trackingPath(d.ref) });
+  await notifyDonor(run, d, (say, l) => ({ title: say("Votre don est confirmé", "Your donation is confirmed"), body: say(`Nous avons bien reçu ${formatMoney(v.amount, v.currency)}. Merci ! Votre décharge porte le numéro ${number}.`, `We have received ${formatMoney(v.amount, v.currency, l)}. Thank you! Your receipt number is ${number}.`), link: trackingPath(d.ref) }));
   return receipt!.id;
 }
 export type ReceiptData = { org: { name: string; address: string; phone: string; email: string }; ref: string; name: string; organization: string; amount: number; currency: string; words: string; receivedOn: string; channel: string; txRef: string; project: string; purpose: string; issuedBy: string };
@@ -173,5 +174,5 @@ export async function cancelDonation(run: Q, user: User, id: number, reason: str
   }
   await run("update donations set status = 'cancelled', status_note = $2 where id = $1", [id, reason]);
   await audit(run, user, "Don annulé", "donation", id, { status: d.status }, { status: "cancelled", reason });
-  await notifyDonor(run, d, { title: "Votre don a été annulé", body: `${reason} (référence ${d.ref})`, link: trackingPath(d.ref) });
+  await notifyDonor(run, d, (say) => ({ title: say("Votre don a été annulé", "Your donation has been cancelled"), body: `${reason} (${say("référence", "reference")} ${d.ref})`, link: trackingPath(d.ref) }));
 }

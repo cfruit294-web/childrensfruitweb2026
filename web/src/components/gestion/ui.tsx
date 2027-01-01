@@ -1,3 +1,4 @@
+import type { Lang } from "@/lib/lang";
 import Link from "next/link";
 import { formatDate } from "@/lib/site";
 
@@ -14,7 +15,7 @@ export const Fold = ({ title, children, open }: { title: string; children: React
   <details className="panel fold" open={open}><summary>{title}</summary>{children}</details>
 );
 export const Facts = ({ rows }: { rows: [string, React.ReactNode][] }) => <dl className="facts">{rows.filter((r) => r[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
-export const stamp = (d: Date | string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(d));
+export const stamp = (d: Date | string, lang: Lang = "fr") => new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(d));
 
 export const PER_PAGE = 30;
 export type Search = Record<string, string | string[] | undefined>;
@@ -35,4 +36,4 @@ export function Change({ log }: { log: Pick<Log, "before" | "after"> }) {
   return <>{keys.map((k) => <div key={k}><small><b>{k}</b> : {log.before && k in log.before && <><s>{show(log.before[k])}</s> → </>}{show(log.after![k])}</small></div>)}</>;
 }
 export const History = ({ logs }: { logs: Log[] }) => logs.length ? <ol className="history">{logs.map((l) => <li key={l.id}><strong>{l.action}</strong> <span className="meta">{l.actor}, {stamp(l.created_at)}</span><Change log={l} /></li>)}</ol> : <p className="meta">Aucune action.</p>;
-export const day = (d: string | Date) => formatDate(typeof d === "string" ? d : d.toISOString());
+export const day = (d: string | Date, lang: Lang = "fr") => formatDate(typeof d === "string" ? d : d.toISOString(), lang);

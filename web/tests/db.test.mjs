@@ -12,6 +12,7 @@ before(async () => {
   db = await PGlite.create();
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
   await db.exec("insert into users (email, name, password_hash, role) values ('a@b.c', 'Test', 'x', 'super_admin'), ('f@b.c', 'F', 'x', 'finance'), ('p@b.c', 'P', 'x', 'president')");
+  await db.exec("insert into user_functions (user_id, function, granted_by) values (1, 'founder', 1), (2, 'accounting', 1), (3, 'vice_president', 1)");
 });
 // Une demande signée par les trois personnes : 2 soumet, 3 confirme, 1 valide.
 const request = async (t, op, args = []) => (await t.query("insert into approvals (request_key, op, args, title, status, created_by, submitted_by, submitted_at) values ($1, $2, $3::jsonb, 'x', 'submitted', 2, 2, now()) returning id", [`a${++n}`, op, JSON.stringify(args)])).rows[0].id;
@@ -128,11 +129,11 @@ test("comptabilité : trois signatures, dans l'ordre, par trois personnes", asyn
   const a = await request(db, "manual");
   await assert.rejects(entry(lines, { approval: a }), /trois signatures/);
   await assert.rejects(validate(db, a), /ordre incorrect/);
-  await assert.rejects(confirm(db, a, 1), /rôle incorrect/);
-  await assert.rejects(confirm(db, a, 2), /rôle incorrect/);
+  await assert.rejects(confirm(db, a, 1), /fonction incorrecte/);
+  await assert.rejects(confirm(db, a, 2), /fonction incorrecte/);
   await confirm(db, a);
   await assert.rejects(entry(lines, { approval: a }), /trois signatures/);
-  await assert.rejects(validate(db, a, 3), /rôle incorrect/);
+  await assert.rejects(validate(db, a, 3), /fonction incorrecte/);
   await assert.rejects(db.query("update approvals set fields = '{\"amount\":\"9\"}' where id = $1", [a]), /définitif/);
   await assert.rejects(db.query("update approvals set submitted_by = 1 where id = $1", [a]), /refusée/);
   await validate(db, a);
@@ -141,11 +142,21 @@ test("comptabilité : trois signatures, dans l'ordre, par trois personnes", asyn
   await assert.rejects(db.query("delete from approvals"), /définitif/);
   await assert.rejects(db.query("insert into approvals (request_key, op, title, status, created_by, submitted_by, confirmed_by, validated_by) values ('z', 'manual', 'x', 'done', 1, 2, 3, 1)"), /ordre incorrect/);
 });
-test("changer de rôle ne permet pas de signer deux fois", async () => {
+test("comptabilité : la fonction donne le droit de signer, pas le rôle", async () => {
+  await db.exec("insert into users (email, name, password_hash, role) values ('s@b.c', 'S', 'x', 'super_admin')");
+  const other = await id("select id from users where email = 's@b.c'"), a = await request(db, "manual");
+  await assert.rejects(confirm(db, a, other), /fonction incorrecte/);
+  await assert.rejects(confirm(db, a, 1), /fonction incorrecte/); // le Fondateur ne signe pas à la place du Vice-président
+  await confirm(db, a);
+  await assert.rejects(validate(db, a, other), /fonction incorrecte/);
+  await validate(db, a);
+});
+test("changer de fonction ne permet pas de signer deux fois", async () => {
   const a = await request(db, "manual");
-  await db.query("update users set role = 'president' where id = 2");
+  const swap = (from, to) => db.exec(`update user_functions set revoked_at = now() where revoked_at is null and function in ('accounting','vice_president'); insert into user_functions (user_id, function, granted_by) values (${from}, 'accounting', 1), (${to}, 'vice_president', 1)`);
+  await swap(3, 2);
   await assert.rejects(confirm(db, a, 2), /trois personnes différentes/);
-  await db.query("update users set role = 'finance' where id = 2");
+  await swap(2, 3);
 });
 test("un moyen de paiement ne s'affiche pas sans les trois signatures", async () => {
   const show = "update payment_methods set active = true, recipient = 'x', approved_by = 1, approved_at = now() where id = 1";

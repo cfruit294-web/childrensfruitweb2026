@@ -1,10 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import { reply } from "@/lib/learn-text";
+import { speak } from "@/lib/lang";
+import { useLang } from "@/components/lang";
+import Link from "@/components/link";
 import { useState, useTransition } from "react";
-import { joinNewsletter } from "@/app/(site)/newsletter/actions";
+import { joinNewsletter } from "@/app/[lang]/(site)/newsletter/actions";
 
 export function NewsletterSection() {
+  const lang = useLang(), say = speak(lang);
   const [state, setState] = useState<{ ok?: string; error?: string }>({});
   const [pending, start] = useTransition();
 
@@ -24,17 +28,17 @@ export function NewsletterSection() {
     <section className="news" aria-labelledby="news-title">
       <div className="container">
         <div>
-          <h2 id="news-title">Restez en lien avec Children&apos;s Fruit</h2>
-          <p>Recevez nos enseignements, nos articles et les nouvelles de nos activités.</p>
+          <h2 id="news-title">{say("Restez en lien avec Children's Fruit", "Stay in touch with Children's Fruit")}</h2>
+          <p>{say("Recevez nos enseignements, nos articles et les nouvelles de nos activités.", "Receive our teachings, our articles and news of our activities.")}</p>
         </div>
         <form noValidate onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget); }}>
           <div className="news-row">
-            <input type="email" name="email" required maxLength={150} autoComplete="email" placeholder="Votre adresse e-mail" aria-label="Votre adresse e-mail" aria-invalid={state.error ? true : undefined} aria-describedby="news-status news-note" />
-            <button className="btn btn-orange" disabled={pending} aria-busy={pending}>{pending ? "Un instant…" : "S'inscrire"}</button>
+            <input type="email" name="email" required maxLength={150} autoComplete="email" placeholder={say("Votre adresse e-mail", "Your e-mail address")} aria-label={say("Votre adresse e-mail", "Your e-mail address")} aria-invalid={state.error ? true : undefined} aria-describedby="news-status news-note" />
+            <button className="btn btn-orange" disabled={pending} aria-busy={pending}>{pending ? say("Un instant…", "One moment…") : say("S'inscrire", "Subscribe")}</button>
           </div>
           <div hidden><input name="site" tabIndex={-1} autoComplete="off" aria-hidden="true" /></div>
-          <p id="news-status" role="status">{state.error ?? state.ok}</p>
-          <p id="news-note" className="news-note">Votre adresse sert uniquement à vous envoyer nos nouvelles. Vous pouvez vous désinscrire à tout moment. <Link href="/confidentialite">Confidentialité</Link></p>
+          <p id="news-status" role="status">{reply(lang, state.error ?? state.ok ?? "")}</p>
+          <p id="news-note" className="news-note">{say("Votre adresse sert uniquement à vous envoyer nos nouvelles. Vous pouvez vous désinscrire à tout moment.", "Your address is only used to send you our news. You can unsubscribe at any time.")} <Link href="/confidentialite">{say("Confidentialité", "Privacy")}</Link></p>
         </form>
       </div>
     </section>

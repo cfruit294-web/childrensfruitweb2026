@@ -3,6 +3,7 @@ title: Children's Fruit Concert 2019 — Worship, Music and Evangelism
 excerpt: A look back at the first Annual Children's Fruit Concert in 2019 — an evening of worship, music and evangelism that brought the whole community together around a shared faith.
 seoTitle: Our first annual worship concert
 seoDescription: A look back at the first annual concert of Children's Fruit in 2019: rehearsals, worship, music and outreach in Côte d'Ivoire, with photos.
+imageAlt: Children’s Fruit’s first Annual Concert, in 2019
 ---
 <style>
 .cf-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;margin:1.5rem 0 2rem;}

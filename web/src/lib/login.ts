@@ -1,13 +1,16 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { audit } from "@/lib/audit";
-import { cookieName, isLocal, limit, newToken, openSession, sameText, sha256, sign } from "@/lib/auth";
+import { closeOtherSessions, cookieName, isLocal, limit, newToken, openSession, sameText, sha256, sign, TWOFA_SETUP } from "@/lib/auth";
 import { one, tx, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
+import { speak } from "@/lib/lang";
+import { requestLang } from "@/lib/lang-server";
 import { flushMail, mailReady, notifyMember, notifyStaff, sendNow } from "@/lib/notify";
 import { isStaff, type Role, type User } from "@/lib/permissions";
+import { adminOpen } from "@/lib/place";
 import { dropTicket, getTicket, seal, setTicket, unseal } from "@/lib/seal";
 import { base32, matchStep, newSecret } from "@/lib/totp";
 
@@ -21,13 +24,14 @@ const mark = (u: Login) => sha256(`${u.password_hash ?? ""}|${u.totp_secret ?? "
 export async function enter(id: number, back = ""): Promise<string> {
   const u = await load(id);
   if (!u) throw new UserError("Ce compte n'est plus actif.");
-  if (u.totp_enabled_at) { await setTicket(TWOFA, { id, mark: mark(u), back }, 10); return "/connexion/verification"; }
+  if (isStaff(u) && !adminOpen(await headers())) throw new UserError("Un compte de l'équipe ne s'ouvre pas depuis ce pays.");
+  if (u.totp_enabled_at) { await setTicket(TWOFA, { id, mark: mark(u), back }, 10); return isStaff(u) ? "/gestion/connexion/verification" : "/connexion/verification"; }
   await openSession(u);
   await noteDevice(u);
-  return back || home(u);
+  return back || (isStaff(u) ? TWOFA_SETUP : home(u));
 }
-/** Retour après connexion : seulement une page de la Web TV, jamais un autre site. */
-export const safeBack = (s: unknown) => (typeof s === "string" && /^\/webtv\/[\w-]{1,200}$/.test(s) ? s : "");
+/** Retour après connexion : seulement une page de la Web TV ou des formations, jamais un autre site. */
+export const safeBack = (s: unknown) => (typeof s === "string" && /^\/(webtv\/[\w-]{1,200}|formations\/[a-z0-9-]{1,80}(\/(questionnaire\/)?\d{1,15})?)$/.test(s) ? s : "");
 export const pendingLogin = () => getTicket<{ id: number; mark: string; back: string }>(TWOFA);
 export async function secondStep(code: string): Promise<string> {
   const t = await pendingLogin(), u = t && (await load(t.id));
@@ -49,7 +53,7 @@ async function noteDevice(u: Pick<Login, "id" | "role">) {
     if (!added || !(await one("select 1 from devices where user_id = $1 and device_hash <> $2", [u.id, sha256(token)], run))) return;
     const who = await one<{ id: number; name: string; email: string }>("select id, name, email from users where id = $1", [u.id], run);
     await audit(run, who!, "Connexion depuis un nouvel appareil", "user", u.id);
-    await notifyMember(run, who!, { title: "Connexion depuis un nouvel appareil", body: "Si ce n'est pas vous, changez tout de suite votre mot de passe et prévenez l'administrateur.", link: "/espace/profil#securite" });
+    await notifyMember(run, who!, (say) => ({ title: say("Connexion depuis un nouvel appareil", "Sign-in from a new device"), body: say("Si ce n'est pas vous, changez tout de suite votre mot de passe et prévenez l'administrateur.", "If this was not you, change your password right away and tell the administrator."), link: "/gestion/profil#securite" }));
   });
   after(flushMail);
 }
@@ -90,8 +94,9 @@ export async function confirmTotp(user: User, raw: string): Promise<string[]> {
     const step = matchStep(secret, raw.replace(/\s/g, ""), 0);
     if (step === null) throw new UserError("Code incorrect. Vérifiez l'heure du téléphone, puis recopiez le code affiché.");
     await run("update users set totp_enabled_at = now(), totp_step = $2, recovery = $3::text[] where id = $1", [user.id, step, `{${codes.map((c) => recoveryHash(user.id, c)).join(",")}}`]);
+    await closeOtherSessions(user.id, run); // une session ouverte sans code ne doit pas gagner les droits
     await audit(run, user, "Double authentification activée", "user", user.id);
-    await notifyMember(run, user, { title: "Double authentification activée", body: "Si ce n'est pas vous, contactez vite notre équipe." });
+    await notifyMember(run, user, (say) => ({ title: say("Double authentification activée", "Two-step verification turned on"), body: say("Si ce n'est pas vous, contactez vite notre équipe.", "If this was not you, contact our team right away.") }));
   });
   return codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`);
 }
@@ -102,9 +107,9 @@ export async function sendCode(user: { id: number; email: string }) {
   if (!mailReady()) throw new UserError("L'envoi d'e-mails n'est pas encore activé. Notre équipe confirmera votre adresse.");
   await limit("code-mail", String(user.id), 5, 60);
   await limit("code-adresse", user.email, 6, 60);
-  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const say = speak(await requestLang()), code = String(randomInt(1_000_000)).padStart(6, "0");
   await tx((run) => run("insert into email_codes (user_id, code_hash, expires_at) values ($1, $2, now() + interval '15 minutes') on conflict (user_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0", [user.id, sign(`mail:${user.id}:${user.email}:${code}`)]));
-  if (!(await sendNow(user.email, `${code} est votre code Children's Fruit`, `Votre code : ${code}\n\nIl est valable 15 minutes. Écrivez-le dans votre espace pour confirmer votre adresse e-mail.\n\nSi vous n'avez pas créé de compte, ignorez ce message et ne donnez ce code à personne.`))) throw new UserError("L'e-mail n'est pas parti. Réessayez dans quelques minutes.");
+  if (!(await sendNow(user.email, say(`${code} est votre code Children's Fruit`, `${code} is your Children's Fruit code`), say(`Votre code : ${code}\n\nIl est valable 15 minutes. Écrivez-le dans votre espace pour confirmer votre adresse e-mail.\n\nSi vous n'avez pas créé de compte, ignorez ce message et ne donnez ce code à personne.`, `Your code: ${code}\n\nIt is valid for 15 minutes. Enter it in your account to confirm your e-mail address.\n\nIf you did not create an account, ignore this message and do not give this code to anyone.`)))) throw new UserError("L'e-mail n'est pas parti. Réessayez dans quelques minutes.");
 }
 export async function confirmEmail(user: User, raw: string) {
   await limit("code-essai", String(user.id), 20, 60);
@@ -126,7 +131,7 @@ export async function verified(run: Q, id: number) {
   if (!u) return;
   await run("delete from email_codes where user_id = $1", [id]);
   await audit(run, { id, name: u.name }, "Adresse e-mail confirmée", "user", id);
-  if (!u.approved && !isStaff(u)) await announce(run, u);
+  if (!u.approved && !isStaff(u) && u.role !== "student") await announce(run, u);
 }
 export const announce = (run: Q, u: { name: string; email: string; role: Role }) =>
-  notifyStaff(run, "users.manage", { title: "Nouveau compte à valider", body: `${u.name} (${u.role === "volunteer" ? "bénévole" : "partenaire"}), ${u.email}`, link: "/gestion/acces" });
+  notifyStaff(run, "users.manage", u.role === "student" ? { title: "Adresse d'un étudiant à confirmer", body: `${u.name}, ${u.email}`, link: "/gestion/acces?etat=etudiants" } : { title: "Nouveau compte à valider", body: `${u.name} (${u.role === "volunteer" ? "bénévole" : "partenaire"}), ${u.email}`, link: "/gestion/acces" });

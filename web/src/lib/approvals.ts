@@ -20,9 +20,9 @@ export type Approval = {
 };
 type Step = { permission: Permission; next: "submitted" | "confirmed" | "done"; who: string; verb: string; done: string };
 export const STEPS: Partial<Record<ApprovalStatus, Step>> = {
-  prepared: { permission: "approvals.submit", next: "submitted", who: "au responsable comptable", verb: "Soumettre", done: "Opération soumise" },
-  submitted: { permission: "approvals.confirm", next: "confirmed", who: "au Président", verb: "Confirmer", done: "Opération confirmée" },
-  confirmed: { permission: "approvals.validate", next: "done", who: "au super administrateur", verb: "Valider", done: "Opération validée" },
+  prepared: { permission: "approvals.submit", next: "submitted", who: "à la personne responsable de la comptabilité", verb: "Soumettre", done: "Opération soumise" },
+  submitted: { permission: "approvals.confirm", next: "confirmed", who: "au Vice-président", verb: "Confirmer", done: "Opération confirmée" },
+  confirmed: { permission: "approvals.validate", next: "done", who: "au Fondateur", verb: "Valider", done: "Opération validée" },
 };
 const LINK = "/gestion/validations";
 /** Le responsable des dons ne voit pas les comptes : il suit sa demande sur la fiche du don. */
@@ -46,7 +46,7 @@ export async function propose(run: Q, user: User, op: OpId, args: Args, fd: Form
     [fields.form_key ? `${op}:${reader(fd).key()}` : `${op}:${randomUUID()}`, op, JSON.stringify(args), JSON.stringify(fields), file, def.title, JSON.stringify(facts), direct ? "submitted" : "prepared", user.id, direct ? user.id : null], run);
   await audit(run, user, direct ? "Opération soumise" : "Opération préparée", "approval", a!.id, null, { operation: def.title, ...Object.fromEntries(facts) });
   await tell(run, a!.id, def.title, direct ? "submitted" : "prepared", user);
-  return `Demande enregistrée. Rien n'est encore écrit : elle doit être ${direct ? "confirmée par le Président, puis validée par le super administrateur" : "soumise par le responsable comptable, confirmée par le Président, puis validée par le super administrateur"}.`;
+  return `Demande enregistrée. Rien n'est encore écrit : elle doit être ${direct ? "confirmée par le Vice-président, puis validée par le Fondateur" : "soumise par la personne responsable de la comptabilité, confirmée par le Vice-président, puis validée par le Fondateur"}.`;
 }
 const form = (fields: Record<string, string>) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return fd; };
 const tell = (run: Q, id: number, title: string, status: "prepared" | "submitted" | "confirmed", from: User) =>
@@ -55,7 +55,7 @@ const tell = (run: Q, id: number, title: string, status: "prepared" | "submitted
 /** Combien de demandes attendent la signature de cette personne. */
 export async function waitingFor(user: User): Promise<number> {
   const mine = (Object.keys(STEPS) as ApprovalStatus[]).filter((s) => can(user, STEPS[s]!.permission));
-  return mine.length ? (await one<{ n: number }>("select count(*)::int n from approvals where status = $1 and submitted_by is distinct from $2 and confirmed_by is distinct from $2", [mine[0], user.id]))!.n : 0;
+  return mine.length ? (await one<{ n: number }>("select count(*)::int n from approvals where status = any($1::text[]) and submitted_by is distinct from $2 and confirmed_by is distinct from $2", [`{${mine.join()}}`, user.id]))!.n : 0;
 }
 
 async function lock(run: Q, id: number): Promise<Approval> {
@@ -79,7 +79,7 @@ export async function sign(run: Q, user: User, id: number, seen: string): Promis
     await run(step.next === "submitted" ? "update approvals set status = 'submitted', submitted_by = $2, submitted_at = now() where id = $1" : "update approvals set status = 'confirmed', confirmed_by = $2, confirmed_at = now() where id = $1", [id, user.id]);
     await log({});
     await tell(run, id, a.title, step.next, user);
-    return `${step.done}. ${step.next === "submitted" ? "Le Président doit maintenant la confirmer." : "Le super administrateur doit maintenant la valider."}`;
+    return `${step.done}. ${step.next === "submitted" ? "Le Vice-président doit maintenant la confirmer." : "Le Fondateur doit maintenant la valider."}`;
   }
   const author = await one<User>("select * from users where id = $1", [a.created_by], run);
   await linkApproval(run, id);
@@ -89,11 +89,11 @@ export async function sign(run: Q, user: User, id: number, seen: string): Promis
   if (author!.id !== user.id) await notifyMember(run, author!, { title: "Opération validée", body: `N° ${id}, ${a.title}. ${result}`, link: linkFor(a) });
   return `Opération validée. ${result}`;
 }
-/** Refus par la personne qui doit signer, ou retrait par l'auteur et le responsable comptable. */
+/** Refus par la personne qui doit signer, ou retrait par l'auteur et la personne responsable de la comptabilité. */
 export async function close(run: Q, user: User, id: number, refuse: boolean, reason: string): Promise<string> {
   const a = await lock(run, id);
   if (refuse) mustSign(a, user);
-  else if (a.created_by !== user.id && !can(user, "approvals.submit")) throw new UserError("Seuls l'auteur et le responsable comptable peuvent retirer cette demande.");
+  else if (a.created_by !== user.id && !can(user, "approvals.submit")) throw new UserError("Seuls l'auteur et la personne responsable de la comptabilité peuvent retirer cette demande.");
   await run("update approvals set status = $2, closed_by = $3, closed_at = now(), reason = $4 where id = $1", [id, refuse ? "refused" : "cancelled", user.id, reason]);
   if (a.op === "expense") await run("update expenses set status = $2, status_note = $3 where id = $1 and status = 'submitted'", [a.args[0], refuse ? "rejected" : "draft", reason]);
   await audit(run, user, refuse ? "Opération refusée" : "Demande retirée", "approval", id, { status: a.status }, { status: refuse ? "refused" : "cancelled", operation: a.title, reason });

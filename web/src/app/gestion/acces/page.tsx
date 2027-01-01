@@ -9,7 +9,7 @@ import { requirePermission } from "@/lib/auth";
 import { one, q } from "@/lib/db";
 import { ROLES, type User } from "@/lib/permissions";
 import { getSetting } from "@/lib/settings";
-import { saveAccess, saveMember } from "../member-actions";
+import { saveAccess, saveMember, saveStudent } from "../member-actions";
 
 export const metadata: Metadata = { title: "Membres et accès" };
 const GROUPS = Object.entries(MEMBER_ROLES) as [MemberRole, string][];
@@ -17,8 +17,8 @@ const COLUMNS: [MemberRole | "pending", string][] = [...GROUPS, ["pending", "Ava
 type Row = User & { active: boolean; about: string; created_at: Date };
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   await requirePermission("users.manage");
-  const p = await searchParams, page = pageOf(p), state = text(p, "etat"), args = [text(p, "q").replace(/[\\%_]/g, "\\$&"), state];
-  const where = "where role in ('partner','volunteer') and ($1::text = '' or concat_ws(' ', name, email, phone) ilike '%' || $1 || '%') and ($2::text not in ('a-valider','valides') or active and (approved_at is null) = ($2 = 'a-valider'))";
+  const p = await searchParams, page = pageOf(p), state = text(p, "etat"), students = state === "etudiants", args = [text(p, "q").replace(/[\\%_]/g, "\\$&"), state];
+  const where = `where role in ${students ? "('student')" : "('partner','volunteer')"} and ($1::text = '' or concat_ws(' ', name, email, phone) ilike '%' || $1 || '%') and ($2::text not in ('a-valider','valides') or active and (approved_at is null) = ($2 = 'a-valider'))`;
   const [setting, rows, count] = await Promise.all([
     getSetting("access"), q<Row>(`select id, name, email, phone, city, country, role, can_verify, active, approved_at is not null approved, email_verified_at is not null verified, access, about, created_at from users ${where} order by (approved_at is null and active) desc, id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, args), one<{ n: number }>(`select count(*)::int n from users ${where}`, args),
   ]);
@@ -30,9 +30,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <tbody>{ACCESS_KEYS.map((k) => <tr key={k}><td>{ACCESS[k]}</td>{COLUMNS.map(([r, label]) => <td key={r}><Check name={`${r}_${k}`} defaultChecked={setting[r][k]} label={<span className="sr">{ACCESS[k]} pour : {label}</span>} /></td>)}</tr>)}</tbody>
         </table></div></ActionForm></section>
       <h2>Les membres</h2>
-      <Filters action="/gestion/acces"><Field label="Rechercher" name="q" type="search" defaultValue={text(p, "q")} /><Select label="État" name="etat" empty="Tous" options={[["a-valider", "À valider"], ["valides", "Validés"]]} defaultValue={state} /><button className="btn btn-outline btn-sm">Rechercher</button></Filters>
+      <Filters action="/gestion/acces"><Field label="Rechercher" name="q" type="search" defaultValue={text(p, "q")} /><Select label="État" name="etat" empty="Tous" options={[["a-valider", "À valider"], ["valides", "Validés"], ["etudiants", "Étudiants"]]} defaultValue={state} /><button className="btn btn-outline btn-sm">Rechercher</button></Filters>
       {!rows.length && <p className="panel meta">Aucun membre.</p>}
+      {students && <p className="note note-warn">Un étudiant n&apos;attend pas votre accord : son adresse e-mail confirmée suffit, avec l&apos;accord d&apos;un parent avant 18 ans.</p>}
       {rows.map((u) => {
+        if (students) return <section key={u.id} className="panel"><div className="head"><h3>{u.name}</h3><Badge status={!u.active ? "cancelled" : u.verified ? "verified" : "pending"}>{!u.active ? "Désactivé" : u.verified ? "E-mail confirmé" : "E-mail à confirmer"}</Badge></div>
+          <Facts rows={[["E-mail", u.email], ["Téléphone", u.phone], ["Ville", u.city], ["Inscrit le", day(u.created_at)]]} />
+          <StayOpen title="Régler ce compte" open={!u.verified && u.active}><ActionForm action={saveStudent.bind(null, u.id)} submit="Enregistrer" button="btn btn-green btn-sm">{!u.verified && <Check name="verified" label="E-mail confirmé par l'équipe : la personne m'a répondu depuis cette adresse" />}<Check name="active" defaultChecked={u.active} label="Compte actif" /></ActionForm></StayOpen></section>;
         const access = memberAccess(u, setting), sees = ACCESS_KEYS.filter((k) => access[k]).map((k) => ACCESS[k]).join(", ");
         return <section key={u.id} className="panel"><div className="head"><h3>{u.name}</h3><span><Badge status="submitted">{ROLES[u.role]}</Badge> <Badge status={!u.active ? "cancelled" : u.approved ? "verified" : "pending"}>{!u.active ? "Désactivé" : u.approved ? "Validé" : "À valider"}</Badge></span></div>
           <Facts rows={[["E-mail", `${u.email} (${u.verified ? "confirmé" : "pas encore confirmé"})`], ["Téléphone", u.phone], ["Ville", [u.city, u.country].filter(Boolean).join(", ")], ["Présentation", u.about], ["Inscrit le", day(u.created_at)], ["Voit actuellement", u.active && (sees || "Rien pour le moment")]]} />

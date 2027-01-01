@@ -51,7 +51,7 @@ export async function removeDraft(id: number, kind: string) {
 }
 /** La photo est déjà réduite par le navigateur, ce qui enlève aussi le lieu de la prise de vue. */
 export async function sendPhoto(fd: FormData) {
-  return staff("content.write", async (user) => {
+  return staff(["content.write", "courses.manage"], async (user) => {
     await limit("photo", String(user.id), 60, 60);
     const file = await readUpload(fd.get("file"), { required: "Choisissez une photo.", images: true });
     return { ok: "Photo ajoutée.", link: `/media/${await tx((run) => saveFile(run, "media", file!))}` };

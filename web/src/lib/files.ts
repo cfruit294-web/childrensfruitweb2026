@@ -4,7 +4,7 @@ import { one, q, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 
 export const MAX_FILE = 4 * 1024 * 1024;
-type Kind = "proof" | "document" | "signature" | "stamp" | "receipt" | "report" | "media";
+type Kind = "proof" | "document" | "signature" | "stamp" | "receipt" | "report" | "media" | "certificate";
 
 /** Le type est lu dans le contenu du fichier : son nom ne prouve rien. */
 function sniff(b: Uint8Array): string | null {
