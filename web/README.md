@@ -277,7 +277,7 @@ Tout le monde les lit. Pour écrire, il faut un compte, avec un e-mail confirmé
 
 - Double authentification : **obligatoire pour l'équipe**. Sans elle, `can()` refuse tout et `requireUser` renvoie vers `/gestion/connexion/securite`. Les membres et les étudiants peuvent l'activer dans « Mon profil ». Elle marche avec une application comme Google Authenticator. Huit codes de secours sont donnés une seule fois. Si tout est perdu, un super administrateur peut la retirer dans « Équipe ».
 
-Pays : `ADMIN_COUNTRIES` ferme `/gestion`, `/installation` et tous les comptes de l'équipe hors des pays choisis (`src/lib/place.ts`). Cloudflare : voir `DOCUMENTATION/GUIDE_DEPLOIEMENT.md`, étape 8.
+Pays : `ADMIN_COUNTRIES` ferme `/gestion`, `/installation` et tous les comptes de l'équipe hors des pays choisis (`src/lib/place.ts` ; sans réglage : Côte d'Ivoire, Libéria, États-Unis). Cloudflare : voir `DOCUMENTATION/GUIDE_DEPLOIEMENT.md`, étape 8.
 
 Protections de l'équipe : déconnexion après une heure sans activité (12 heures au plus), message quand le compte s'ouvre sur un nouvel appareil, mots de passe faciles refusés, double authentification proposée sur le tableau de bord. Les pages privées n'exécutent que les scripts du site, reconnus par un code neuf à chaque visite (`src/proxy.ts`).
 

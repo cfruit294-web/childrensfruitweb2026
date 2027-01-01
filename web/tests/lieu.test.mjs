@@ -23,9 +23,9 @@ test("avec Cloudflare : la clé prouve l'origine, l'adresse Vercel directe est r
   assert.equal(visitorCountry(via("US"), cloud), "US");
   assert.equal(throughCloudflare(h({ "x-cloudflare-key": "court" }), { CLOUDFLARE_KEY: "court" }), false);
 });
-test("réglage vide : Côte d'Ivoire ; « * » : tous les pays ; réglage faux : personne ; en local : ouvert", () => {
+test("réglage vide : Côte d'Ivoire, Libéria, États-Unis ; « * » : tous les pays ; réglage faux : personne ; en local : ouvert", () => {
   assert.equal(adminOpen(h({ "x-vercel-ip-country": "US" }), { VERCEL: "1", ADMIN_COUNTRIES: "*" }), true);
-  for (const e of [{ VERCEL: "1" }, { VERCEL: "1", ADMIN_COUNTRIES: " " }]) { assert.equal(adminOpen(h({ "x-vercel-ip-country": "US" }), e), false); assert.equal(adminOpen(h({ "x-vercel-ip-country": "CI" }), e), true); }
+  for (const e of [{ VERCEL: "1" }, { VERCEL: "1", ADMIN_COUNTRIES: " " }]) { for (const c of ["CI", "LR", "US"]) assert.equal(adminOpen(h({ "x-vercel-ip-country": c }), e), true, c); for (const c of ["FR", "RU", "GH", ""]) assert.equal(adminOpen(h({ "x-vercel-ip-country": c }), e), false, c); }
   assert.equal(adminOpen(h({ "x-vercel-ip-country": "CI" }), { VERCEL: "1", ADMIN_COUNTRIES: "Ivoire" }), false);
   assert.equal(adminOpen(h({}), { ADMIN_COUNTRIES: "CI" }), true);
 });
