@@ -39,14 +39,14 @@ export const mailOnly = async (run: Q, email: string, note: Note, lang: Lang = "
 
 /** Envoi immédiat, sans copie dans la base : codes de vérification. */
 export const sendNow = async (to: string, subject: string, text: string): Promise<boolean> => !(await trySend(to, subject, text));
-/** Rend la cause de l'échec, ou rien si le serveur a accepté le message. */
+/** Rend la cause de l'échec et la réponse du serveur, ou rien si le serveur a accepté le message. */
 export async function trySend(to: string, subject: string, text: string): Promise<string | null> {
   const c = mailConfig(process.env);
   if (!c) return "Les e-mails ne sont pas activés sur le serveur.";
   try {
     await transport(c).sendMail({ from: c.from, to, subject, text: `${text}\n\n${SITE_NAME}` });
     return null;
-  } catch (e) { console.error("[e-mail]", String((e as Error).message).slice(0, 200)); return mailProblem(e as { code?: string }); }
+  } catch (e) { console.error("[e-mail]", String((e as Error).message).slice(0, 200)); const reply = String((e as { response?: string }).response ?? "").replace(/\s+/g, " ").slice(0, 160); return mailProblem(e as { code?: string }) + (reply ? ` Réponse du serveur : ${reply}` : ""); }
 }
 
 /** Un message réservé par un envoi ne peut pas partir deux fois. Un envoi interrompu est repris après 10 minutes. */

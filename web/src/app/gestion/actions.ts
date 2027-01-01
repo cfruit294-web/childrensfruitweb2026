@@ -19,6 +19,7 @@ import { storageReady, tryStorage } from "@/lib/storage";
 import { reader } from "@/lib/form";
 import { decimalsOf, parseMoney } from "@/lib/money";
 import { flushMail, mailOnly, mailReady, notifyMember, notifyStaff, trySend } from "@/lib/notify";
+import { mailFacts } from "@/lib/mail-config";
 import { CLEAR_TOTP } from "@/lib/login";
 import { can, FUNCTIONS, isFn, isRole, isStaff, type Role, type User } from "@/lib/permissions";
 import { activeProject, lockExpense, needDocument, writeMethod } from "@/lib/operations";
@@ -456,7 +457,7 @@ export async function testMail() {
   return staff("settings.manage", async (user) => {
     await limit("essai-mail", String(user.id), 5, 15);
     const problem = await trySend(user.email, "Essai d'envoi", "Ce message confirme que le site peut envoyer des e-mails.");
-    if (problem) throw new UserError(problem);
+    if (problem) throw new UserError(`${problem} ${mailFacts(process.env)}`.trim());
     return `Message accepté par le serveur, pour ${user.email}. Regardez aussi dans les indésirables.`;
   });
 }
