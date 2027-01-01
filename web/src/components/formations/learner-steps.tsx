@@ -1,5 +1,5 @@
 import { getLang } from "@/lib/lang-server";
-import { resendCode, verifyEmail } from "@/app/[lang]/(site)/connexion/actions";
+import { ConfirmEmail } from "@/components/espace/confirm-email";
 import { requestConsent, saveBirth } from "@/app/[lang]/(site)/formations/actions";
 import { ActionForm } from "@/components/dons/action-form";
 import { entries, Field, Select } from "@/components/dons/fields";
@@ -16,9 +16,7 @@ export async function LearnerSteps({ user, back, lang: asked }: { user: User; ba
   const contact = <p className="meta">{say("Besoin d'aide ? Appelez le", "Need help? Call")} {PHONE} {say("ou", "or")} <a href={`https://wa.me/${WHATSAPP_CONTACT}`} target="_blank" rel="noopener noreferrer">{say("écrivez-nous par WhatsApp", "write to us on WhatsApp")}</a>.</p>;
   if (!user.verified) return (
     <section className="panel"><h2>{say("Confirmez votre e-mail", "Confirm your e-mail")}</h2>
-      {mailReady() ? <><p>{say("Un code à 6 chiffres a été envoyé à", "A 6-digit code was sent to")} {user.email}.</p>
-        <ActionForm action={verifyEmail} submit={say("Confirmer mon e-mail", "Confirm my e-mail")} lang={lang} button="btn btn-gold"><input type="hidden" name="retour" value={back} /><Field label={say("Code reçu par e-mail", "Code received by e-mail")} name="code" required maxLength={10} inputMode="numeric" autoComplete="one-time-code" hint={say("Regardez aussi dans les indésirables.", "Check your spam folder too.")} /></ActionForm>
-        <ActionForm action={resendCode} submit={say("Envoyer un nouveau code", "Send a new code")} lang={lang} className="" button="btn btn-outline btn-sm" /></>
+      {mailReady() ? <ConfirmEmail user={user} lang={lang} back={back} />
         : <p>{say("L'envoi d'e-mails n'est pas encore activé : notre équipe confirmera votre adresse.", "E-mail sending is not active yet: our team will confirm your address.")}</p>}{contact}</section>
   );
   if (!me.birth) return (

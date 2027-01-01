@@ -4,14 +4,15 @@ import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { audit } from "@/lib/audit";
 import { closeOtherSessions, cookieName, isLocal, limit, newToken, openSession, sameText, sha256, sign, TWOFA_SETUP } from "@/lib/auth";
-import { one, tx, type Q } from "@/lib/db";
+import { one, q, tx, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
-import { speak } from "@/lib/lang";
+import { speak, to } from "@/lib/lang";
 import { requestLang } from "@/lib/lang-server";
 import { flushMail, mailReady, notifyMember, notifyStaff, sendNow } from "@/lib/notify";
 import { isStaff, type Role, type User } from "@/lib/permissions";
 import { adminOpen } from "@/lib/place";
 import { dropTicket, getTicket, seal, setTicket, unseal } from "@/lib/seal";
+import { SITE_URL } from "@/lib/site";
 import { base32, matchStep, newSecret } from "@/lib/totp";
 
 export const home = (user: Pick<User, "role">) => (isStaff(user) ? "/gestion" : "/espace");
@@ -107,10 +108,15 @@ export async function sendCode(user: { id: number; email: string }) {
   if (!mailReady()) throw new UserError("L'envoi d'e-mails n'est pas encore activé. Notre équipe confirmera votre adresse.");
   await limit("code-mail", String(user.id), 5, 60);
   await limit("code-adresse", user.email, 6, 60);
-  const say = speak(await requestLang()), code = String(randomInt(1_000_000)).padStart(6, "0");
+  const lang = await requestLang(), say = speak(lang), page = SITE_URL + to(lang, "/espace"), code = String(randomInt(1_000_000)).padStart(6, "0");
   await tx((run) => run("insert into email_codes (user_id, code_hash, expires_at) values ($1, $2, now() + interval '15 minutes') on conflict (user_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0", [user.id, sign(`mail:${user.id}:${user.email}:${code}`)]));
-  if (!(await sendNow(user.email, say(`${code} est votre code Children's Fruit`, `${code} is your Children's Fruit code`), say(`Votre code : ${code}\n\nIl est valable 15 minutes. Écrivez-le dans votre espace pour confirmer votre adresse e-mail.\n\nSi vous n'avez pas créé de compte, ignorez ce message et ne donnez ce code à personne.`, `Your code: ${code}\n\nIt is valid for 15 minutes. Enter it in your account to confirm your e-mail address.\n\nIf you did not create an account, ignore this message and do not give this code to anyone.`)))) throw new UserError("L'e-mail n'est pas parti. Réessayez dans quelques minutes.");
+  if (!(await sendNow(user.email, say(`${code} est votre code Children's Fruit`, `${code} is your Children's Fruit code`), say(`Votre code : ${code}\n\nIl est valable 15 minutes. Écrivez-le dans votre espace pour confirmer votre adresse e-mail :\n${page}\n\nSi vous n'avez pas créé de compte, ignorez ce message et ne donnez ce code à personne.`, `Your code: ${code}\n\nIt is valid for 15 minutes. Enter it in your account to confirm your e-mail address:\n${page}\n\nIf you did not create an account, ignore this message and do not give this code to anyone.`)))) {
+    await q("delete from email_codes where user_id = $1", [user.id]); // personne ne l'a reçu : la page propose d'en demander un autre
+    throw new UserError("L'e-mail n'est pas parti. Réessayez dans quelques minutes.");
+  }
 }
+/** Un code est bien parti et peut encore servir. */
+export const codeSent = async (id: number) => Boolean(await one("select 1 from email_codes where user_id = $1 and expires_at > now() and attempts < 5", [id]));
 export async function confirmEmail(user: User, raw: string) {
   await limit("code-essai", String(user.id), 20, 60);
   const code = raw.replace(/\s/g, "");

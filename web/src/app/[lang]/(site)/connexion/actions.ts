@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { attempt, type State } from "@/lib/action";
 import { audit } from "@/lib/audit";
@@ -7,7 +8,7 @@ import { checkNewPassword, checkPassword, clientIp, closeAllSessions, closeSessi
 import { one, tx, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { reader } from "@/lib/form";
-import { announce, CLEAR_TOTP, confirmEmail, confirmTotp, enter, safeBack, secondStep, sendCode, startTotp, checkCode, verified } from "@/lib/login";
+import { announce, CLEAR_TOTP, codeSent, confirmEmail, confirmTotp, enter, safeBack, secondStep, sendCode, startTotp, checkCode, verified } from "@/lib/login";
 import { readBirth } from "@/lib/learning";
 import { speak } from "@/lib/lang";
 import { requestLang } from "@/lib/lang-server";
@@ -20,13 +21,17 @@ async function identify(fd: FormData) {
   await limit("connexion-ip", ip, 30, 15);
   await limit("connexion", `${email}|${ip}`, 8, 15);
   await limit("connexion-compte", email, 60, 15); // large : un inconnu ne doit pas pouvoir bloquer quelqu'un
-  const user = await one<User & { password_hash: string | null; active: boolean }>("select * from users where email = $1", [email]);
+  const user = await one<User & { password_hash: string | null; active: boolean; email_verified_at: Date | null }>("select * from users where email = $1", [email]);
   const ok = await checkPassword(String(fd.get("password") ?? "").slice(0, 200), user?.password_hash);
   if (!ok || !user?.active) throw new UserError("Adresse e-mail ou mot de passe incorrect.");
   return user;
 }
 export async function login(fd: FormData): Promise<State> {
-  return attempt(async () => ({ ok: "Bienvenue.", go: await enter((await identify(fd)).id, safeBack(fd.get("retour"))) }));
+  return attempt(async () => {
+    const user = await identify(fd), go = await enter(user.id, safeBack(fd.get("retour")));
+    if (!user.email_verified_at && !isStaff(user) && !(await codeSent(user.id))) await firstCode(user); // adresse jamais confirmée : un nouveau code part tout seul
+    return { ok: "Bienvenue.", go };
+  });
 }
 /** Porte de l'administration : un membre ou un étudiant n'y ouvre aucune session. */
 export async function loginAdmin(fd: FormData): Promise<State> {
@@ -65,7 +70,7 @@ export async function register(fd: FormData): Promise<State> {
     return { ok: "Bienvenue.", go: safeBack(fd.get("retour")) || "/espace" };
   });
 }
-/** Le compte existe déjà : un e-mail en panne ne bloque pas l'inscription, la personne peut redemander le code. */
+/** Le compte existe déjà : un e-mail en panne ne bloque pas l'entrée. La page le dit et propose de redemander le code. */
 const firstCode = async (u: { id: number; email: string }) => { if (mailReady()) await sendCode(u).catch(() => undefined); };
 
 
@@ -79,6 +84,7 @@ export async function resendCode(): Promise<State> {
     const user = await signedIn();
     if (user.verified) throw new UserError("Votre adresse est déjà confirmée.");
     await sendCode(user);
+    revalidatePath("/[lang]", "layout"); // la page montre alors la case du code
     return `Un nouveau code est parti à ${user.email}. Regardez aussi dans les indésirables.`;
   });
 }

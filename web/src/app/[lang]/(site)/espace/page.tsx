@@ -3,7 +3,6 @@ import { speak } from "@/lib/lang";
 import { getLang } from "@/lib/lang-server";
 import Link from "@/components/link";
 import { ActionForm } from "@/components/dons/action-form";
-import { Field } from "@/components/dons/fields";
 import { MissionCard } from "@/components/espace/mission-card";
 import { LearnerSteps } from "@/components/formations/learner-steps";
 import { NameNotice } from "@/components/formations/official-name";
@@ -19,7 +18,8 @@ import { MISSION_SQL, myCommitments, type Mission } from "@/lib/missions";
 import { isStaff } from "@/lib/permissions";
 import { mailReady } from "@/lib/notify";
 import { PHONE, WHATSAPP_CONTACT } from "@/lib/site";
-import { markRead, resendCode, verifyEmail } from "../connexion/actions";
+import { markRead } from "../connexion/actions";
+import { ConfirmEmail } from "@/components/espace/confirm-email";
 
 export default async function Page() {
   const lang = await getLang(), say = speak(lang);
@@ -35,14 +35,14 @@ export default async function Page() {
   return (
     <>
       <h1>{say("Bonjour", "Hello")} {user.name}</h1>
-      {user.role === "student" && <><NameNotice user={user.id} /><LearnerSteps user={user} back="/espace" /><MyCourses user={user.id} /></>}
+      {user.role === "student" && <>{user.verified && <NameNotice user={user.id} />}<LearnerSteps user={user} back="/espace" /><MyCourses user={user.id} /></>}
       {!isStaff(user) && user.role !== "student" && !(user.verified && user.approved) && <section className="panel"><h2>{say("Ouverture de votre espace", "Opening your account")}</h2>
         <ol className="e-steps">
-          <li className={user.verified ? "done" : "now"}><strong>{say("Confirmer votre e-mail", "Confirm your e-mail")}</strong> {user.verified ? say("Fait.", "Done.") : mailReady() ? say(`Un code à 6 chiffres a été envoyé à ${user.email}.`, `A 6-digit code was sent to ${user.email}.`) : say("L'envoi d'e-mails n'est pas encore activé : notre équipe confirmera votre adresse.", "E-mail sending is not active yet: our team will confirm your address.")}</li>
+          <li className={user.verified ? "done" : "now"}><strong>{say("Confirmer votre e-mail", "Confirm your e-mail")}</strong> {user.verified ? say("Fait.", "Done.") : mailReady() ? say("Avec le code reçu par e-mail, ci-dessous.", "With the code received by e-mail, below.") : say("L'envoi d'e-mails n'est pas encore activé : notre équipe confirmera votre adresse.", "E-mail sending is not active yet: our team will confirm your address.")}</li>
           <li className={user.approved ? "done" : user.verified ? "now" : ""}><strong>{say("Validation par l'équipe Children's Fruit", "Approval by the Children's Fruit team")}</strong> {user.approved ? say("Fait.", "Done.") : say("Notre équipe vérifie chaque compte. Vous recevrez un message.", "Our team checks every account. You will receive a message.")}</li>
           <li><strong>{say("Votre espace s'ouvre", "Your account opens")}</strong> {user.role === "partner" ? say("Missions, vidéos et rapports.", "Missions, videos and reports.") : say("Missions, vidéos.", "Missions, videos.")}</li>
         </ol>
-        {!user.verified && mailReady() && <><ActionForm action={verifyEmail} submit={say("Confirmer mon e-mail", "Confirm my e-mail")} button="btn btn-gold"><Field label={say("Code reçu par e-mail", "Code received by e-mail")} name="code" required maxLength={10} inputMode="numeric" autoComplete="one-time-code" hint={say("Regardez aussi dans les indésirables.", "Check your spam folder too.")} /></ActionForm><ActionForm action={resendCode} submit={say("Envoyer un nouveau code", "Send a new code")} className="" button="btn btn-outline btn-sm" /></>}
+        {!user.verified && mailReady() && <ConfirmEmail user={user} lang={lang} />}
         <p>{say("Une question ? Appelez le", "Any questions? Call")} {PHONE} {say("ou", "or")} <a href={`https://wa.me/${WHATSAPP_CONTACT}`} target="_blank" rel="noopener noreferrer">{say("écrivez-nous par WhatsApp", "write to us on WhatsApp")}</a>. {say("En attendant, la", "In the meantime, the")} <Link href="/webtv">Web TV</Link> {say("est ouverte à tous.", "is open to everyone.")}</p></section>}
       {notes.length > 0 && (
         <section className="panel notes"><h2>Messages</h2><ul>{notes.map((n) => <li key={n.id}><strong>{n.title}</strong> {n.body} {n.link && <Link href={n.link}>{say("Voir", "View")}</Link>}</li>)}</ul>
