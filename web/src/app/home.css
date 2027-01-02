@@ -140,6 +140,17 @@ main > .section:has(.h-title), #mission { padding-block: clamp(3.5rem, 7vw, 6rem
 .h-vision blockquote { margin: 2rem 0 1.5rem; padding: 0; border: 0; text-align: left; font-size: clamp(1.1rem, 2.2vw, 1.3rem); line-height: 1.7; color: var(--navy); }
 .h-vision blockquote p { margin: 0 0 .9rem; } .h-vision sup { margin-right: .15rem; color: var(--green); font-size: .7em; font-weight: 700; line-height: 0; }
 .h-vision-ref { margin: 0; } .h-vision-ref strong { display: block; color: var(--green-dark); font-size: 1.1rem; }
+.h-vision h3 { margin-top: 2.5rem; }
+.h-motto { margin: 1.25rem auto 0; color: var(--green-dark); font-size: clamp(1.4rem, 3.4vw, 2rem); font-weight: 600; line-height: 1.35; }
+.h-toc { padding-top: 1.5rem; } .h-toc ul { justify-content: center; margin: 0; padding: 0; list-style: none; } .h-toc a { display: block; padding-block: .6rem; }
+.h-toc ~ [id] { scroll-margin-top: 77px; }
+.h-asks { margin: 0 0 1.25rem; padding: 0; list-style: none; } .h-asks li { margin: 0 0 .6rem; padding: .7rem 1rem; border-left: 4px solid var(--orange); background: #fff; font-weight: 600; }
+.h-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.25rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+.h-goals li { display: flex; flex-direction: column; align-items: flex-start; padding: 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.h-goals h3 { margin: 1rem 0 .4rem; } .h-goals p { margin: 0 0 1rem; } .h-goals li > a { margin-top: auto; padding-block: .4rem; font-weight: 600; }
+.h-world ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin: 1.5rem 0; padding: 0; list-style: none; } .h-world li { display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1.2rem; border: 1px solid rgb(255 255 255 / .35); border-radius: 999px; color: #fff; font-weight: 600; }
+.h-letter { background: #f7f2e8; } .h-letter blockquote { margin: 0 0 1.25rem; padding-left: 1.5rem; border-left: 4px solid var(--orange); font-size: 1.1rem; line-height: 1.7; }
+.h-faq { padding-block: 1.25rem; border-top: 1px solid var(--line); } .h-faq p { margin: .4rem 0 0; }
 .h-page { padding-block: clamp(2.5rem, 6vw, 4.5rem); text-align: center; }
 .h-page h1 { margin: 0 0 .5rem; }
 .h-page > .container > p { margin: 0 0 .75rem; }

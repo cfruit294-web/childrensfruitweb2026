@@ -47,7 +47,7 @@ export default async function Page() {
           <Link href="/partenariat" className="btn btn-green">{say("Nous écrire", "Write to us")}</Link>
         </div>
       </section>
-      <Explore pages={["evenements", "webtv", "blog", "don"]} />
+      <Explore pages={["aPropos", "evenements", "webtv", "don"]} />
     </>
   );
 }

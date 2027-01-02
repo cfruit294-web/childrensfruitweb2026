@@ -16,7 +16,7 @@ export async function AboutSection() {
           <h2>{say("La foi qui éduque. L'amour qui transforme.", "Faith that educates. Love that transforms.")}</h2>
           <p>{say("Children's Fruit est une organisation chrétienne à but non lucratif. Elle éduque, inspire et guide les enfants, les adolescents, les jeunes et les adultes par la Parole de Dieu.", "Children's Fruit is a non-profit Christian organisation. It educates, inspires and guides children, teenagers, young people and adults through the Word of God.")}</p>
           <p>{say("Par l'éducation chrétienne, le mentorat, les films et les actions de terrain, nous encourageons de bonnes valeurs et préparons chacun à devenir un modèle responsable et inspirant dans la société.", "Through Christian education, mentoring, films and work in the community, we encourage good values and prepare each person to become a responsible and inspiring role model in society.")}</p>
-          <Link href="/a-propos" className="btn btn-green">{say("Mieux nous connaître", "Get to know us")}</Link>
+          <p className="actions"><Link href="/a-propos" className="btn btn-green">{say("Mieux nous connaître", "Get to know us")}</Link><Link href="/a-propos#histoire" className="btn btn-outline">{say("Notre histoire depuis 2004", "Our story since 2004")}</Link></p>
         </div>
       </div>
     </section>

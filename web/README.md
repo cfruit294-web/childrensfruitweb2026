@@ -91,6 +91,7 @@ Cinq fichiers dans `src/content/`, à modifier sur GitHub comme les articles. Ga
 | `fondateur.json` | La page `/a-propos/rancy-kaizer`, en français (`fr`) et en anglais (`en`). `bookCover` : la couverture officielle du livre, par exemple `/equipe/livre.webp`. `cstvUrl` : l'adresse officielle de CSTV26. Tant qu'ils sont vides, l'image et le bouton restent masqués |
 | `evenements.json` | Les événements. `start` et `end` : `2027-01-15T14:30` ou `2027-01-15`. Un événement terminé passe seul dans « Déjà passés ». Sans `link`, le bouton « Participer » ouvre WhatsApp |
 
+- La page « À propos » : l'histoire, les pays (`COUNTRIES`), la vision, la mission et les questions fréquentes sont dans `src/lib/about.ts`, repris par la page, les données structurées (`AboutPage`, `NGO`, `FAQPage`) et `/llms.txt`. Ce qui n'existe pas encore (école, studio, soins) s'écrit comme un but. Après une mise en ligne : `node scripts/indexnow.mjs`.
 - Les directs programmés sur YouTube s'ajoutent seuls aux événements.
 - La vidéo mise en avant est la première de « À la une » (voir « Gérer la Web TV »).
 - Les derniers articles publiés apparaissent seuls sur l'accueil et dans le pied de page.

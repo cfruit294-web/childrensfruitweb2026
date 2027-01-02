@@ -18,7 +18,7 @@ const LABELS = {
     home: "Accueil", aboutUs: "À propos", portrait: "Portrait de Rancy Kaizer Sr., fondateur de Children's Fruit",
     description: "Biographie de Rancy Kaizer Sr. (C. Stain), écrivain, journaliste et cinéaste, fondateur de Children's Fruit et de CSTV26, auteur de The Mentor's Transparent Faith.",
     about: "À propos de l'auteur", childrensFruit: "Fondateur de Children's Fruit", cstv: "Fondateur de CSTV26", book: "Son premier livre", purpose: "Vocation éducative et ministère",
-    teaching: "Enseignement biblique et certification", vision: "Sa vision et son message", programs: "Voir nos programmes", watch: "Regarder CSTV26",
+    teaching: "Enseignement biblique et certification", vision: "Sa vision et son message", programs: "Voir nos programmes", story: "L'histoire de Children's Fruit", watch: "Regarder CSTV26",
     cover: `Couverture du livre ${BOOK}`, toTeaching: "Découvrir l'enseignement biblique", teachings: "Voir les enseignements bibliques",
     notice: "Le cours n'est pas encore ouvert sur le site. L'accès, les étapes à suivre et les conditions de certification seront publiés ici dès que Children's Fruit les aura confirmés. En attendant, nos enseignements bibliques sont à regarder sur la Web TV.",
   },
@@ -26,7 +26,7 @@ const LABELS = {
     home: "Home", aboutUs: "About us", portrait: "Portrait of Rancy Kaizer Sr., founder of Children's Fruit",
     description: "Biography of Rancy Kaizer Sr. (C. Stain), writer, journalist and filmmaker, founder of Children's Fruit and CSTV26, author of The Mentor's Transparent Faith.",
     about: "About the Author", childrensFruit: "Founder of Children's Fruit", cstv: "Founder of CSTV26", book: "His first book", purpose: "Educational and Ministry Purpose",
-    teaching: "Bible Teaching and Certification", vision: "His Vision and Message", programs: "See our programmes", watch: "Watch CSTV26",
+    teaching: "Bible Teaching and Certification", vision: "His Vision and Message", programs: "See our programmes", story: "The story of Children's Fruit", watch: "Watch CSTV26",
     cover: `Cover of the book ${BOOK}`, toTeaching: "Discover the Bible Teaching", teachings: "Watch our Bible teachings",
     notice: "The course is not open on the website yet. How to access it, what completion involves and how certification is awarded will be published here once Children's Fruit has confirmed them. In the meantime, our Bible teachings are available on the Web TV.",
   },
@@ -57,7 +57,7 @@ export function FounderProfile({ lang }: { lang: Lang }) {
         <div className="container narrow">
           <h2>{t.childrensFruit}</h2>
           <Text of={text.childrensFruit} />
-          <p className="actions"><Link href="/programmes" className="btn btn-outline">{t.programs}</Link></p>
+          <p className="actions"><Link href="/a-propos#histoire" className="btn btn-green">{t.story}</Link><Link href="/programmes" className="btn btn-outline">{t.programs}</Link></p>
         </div>
       </section>
       <section className="section">
@@ -99,7 +99,7 @@ export function FounderProfile({ lang }: { lang: Lang }) {
       </section>
       <JsonLd data={{
         "@context": "https://schema.org", "@type": "ProfilePage", url: SITE_URL + to(lang, PATH), inLanguage: lang,
-        mainEntity: { "@type": "Person", name: "Rancy Kaizer Sr.", alternateName: ["Rancy Kaizer", "C. Stain"], description: t.description, image: SITE_URL + profile.portrait, url: SITE_URL + PATH, affiliation: ORG },
+        mainEntity: { "@type": "Person", "@id": `${SITE_URL}/a-propos/rancy-kaizer#personne`, name: "Rancy Kaizer Sr.", alternateName: ["Rancy Kaizer", "C. Stain"], description: t.description, image: SITE_URL + profile.portrait, url: SITE_URL + PATH, affiliation: ORG },
       }} />
     </div>
   );
