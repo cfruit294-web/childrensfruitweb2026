@@ -54,7 +54,7 @@ export async function register(fd: FormData): Promise<State> {
   return attempt(async () => {
     const f = reader(fd), email = f.email(), name = f.text("name", "Nom complet", { max: 120, required: true }), password = String(fd.get("password") ?? "");
     const kind = f.pick("kind", "Type de compte", ["volunteer", "partner", "student"] as const), student = kind === "student", birth = student ? readBirth(f) : null;
-    await limit("inscription", await clientIp(), 5, 60);
+    await limit("inscription", await clientIp(), 30, 60); // large : un groupe s'inscrit souvent par le même Wi-Fi
     checkNewPassword(password, String(fd.get("again") ?? ""), [email, name]);
     const hash = await hashPassword(password), lang = await requestLang();
     const user = await tx(async (run) => {
