@@ -37,7 +37,9 @@ const nextConfig: NextConfig = {
   // Les adresses françaises n'ont pas de préfixe : /blog affiche src/app/[lang]/…/blog avec lang = fr. En anglais, « Formations » s'appelle « Classroom ».
   async rewrites() {
     return [
-      { source: "/en/classroom/:path*", destination: "/en/formations/:path*" },
+      // Deux règles : avec :path* seul, Vercel cherche « /en/formations/ » et répond 500 aux changements de page.
+      { source: "/en/classroom", destination: "/en/formations" },
+      { source: "/en/classroom/:path+", destination: "/en/formations/:path+" },
       { source: "/", destination: "/fr" },
       { source: "/:path((?!(?:en|fr|gestion|api|media|_next)(?:/|$)).*)", destination: "/fr/:path" },
     ];
