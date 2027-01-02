@@ -71,9 +71,10 @@ export function Header() {
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [sub, open]);
-  /** Le menu du compte : dans le menu du site, et à côté de la recherche quand le menu est replié. */
-  const account = (key: string) => (
-    <div className={`nav-item nav-${key}`} data-open={sub === key || undefined}
+  /** Le menu du compte, dans le menu du site seulement. */
+  const key = "account";
+  const account = (
+    <div className="nav-item nav-account" data-open={sub === key || undefined}
       onPointerEnter={(e) => e.pointerType === "mouse" && !open && setSub(key)}
       onPointerLeave={(e) => e.pointerType === "mouse" && !open && setSub("")}
       onBlur={(e) => !open && !e.currentTarget.contains(e.relatedTarget) && setSub("")}
@@ -120,11 +121,10 @@ export function Header() {
               </div>
             );
           })}
-          {account("account")}
+          {account}
           <Link href="/don" onClick={close} className="btn btn-orange btn-sm">{say("Soutenir la mission", "Support the mission")}</Link>
         </nav>
         <div className="nav-tools">
-          {account("join")}
           <LangSwitch path={path} />
           <button type="button" className="nav-icon" aria-label={say("Rechercher", "Search")} onClick={() => { close(); search.current?.showModal(); }}><Icon name="search" /></button>
           <button type="button" className="nav-icon nav-toggle" aria-label={open ? say("Fermer le menu", "Close the menu") : say("Ouvrir le menu", "Open the menu")} aria-expanded={open} aria-controls="menu" onClick={() => { setOpen(!open); setSub(""); }}><Icon name={open ? "close" : "menu"} /></button>
