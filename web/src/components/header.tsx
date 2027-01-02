@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "@/components/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLang, usePath, useSay } from "@/components/lang";
 import { Icon } from "@/components/video/icon";
 import { to } from "@/lib/lang";
@@ -37,8 +37,13 @@ const LINKS: Item[] = [
   { href: "/partenariat", label: ["Contact", "Contact"] },
 ];
 
-/** Compte étudiant, ouvert dès la confirmation de l'e-mail. Sa page mène aussi aux comptes bénévole et partenaire. */
-const SIGN_UP = "/connexion/creer-un-compte?type=etudiant";
+/** « Créer un compte » ouvre le compte étudiant, prêt dès la confirmation de l'e-mail. Les deux autres attendent l'accord de l'équipe. */
+const ACCOUNT: (readonly [string, Text])[] = [
+  ["/connexion", ["Se connecter", "Log in"]],
+  ["/connexion/creer-un-compte?type=etudiant", ["Créer un compte", "Create an account"]],
+  ["/connexion/creer-un-compte?type=benevole", ["Devenir bénévole", "Become a volunteer"]],
+  ["/connexion/creer-un-compte?type=partenaire", ["Devenir partenaire", "Become a partner"]],
+];
 
 /** Passe à l'autre langue en restant sur la même page. */
 function LangSwitch({ path }: { path: string }) {
@@ -58,6 +63,32 @@ export function Header() {
   const [sub, setSub] = useState("");
   const search = useRef<HTMLDialogElement>(null);
   const close = () => { setOpen(false); setSub(""); };
+  const mouse = useRef(false);
+  // Toucher ailleurs ferme le sous-menu : sur iPhone, un bouton touché ne prend pas le focus.
+  useEffect(() => {
+    if (!sub || open) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest(".nav-item")) setSub(""); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [sub, open]);
+  /** Le menu du compte : dans le menu du site, et à côté de la recherche quand le menu est replié. */
+  const account = (key: string) => (
+    <div className={`nav-item nav-${key}`} data-open={sub === key || undefined}
+      onPointerEnter={(e) => e.pointerType === "mouse" && !open && setSub(key)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && !open && setSub("")}
+      onBlur={(e) => !open && !e.currentTarget.contains(e.relatedTarget) && setSub("")}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || sub !== key) return;
+        e.stopPropagation();
+        e.currentTarget.querySelector("button")?.focus();
+        setSub("");
+      }}>
+      <button type="button" className="btn btn-green btn-sm" aria-expanded={sub === key} onPointerDown={(e) => { mouse.current = e.pointerType === "mouse"; }}
+        // À la souris, le survol a déjà ouvert le menu : le clic ne doit pas le refermer.
+        onClick={(e) => setSub(sub === key && !(e.detail && mouse.current && !open) ? "" : key)}>{say("Compte", "Account")}<Icon name="down" /></button>
+      <ul className="nav-sub">{ACCOUNT.map(([href, text]) => <li key={href}><Link href={href} onClick={close}>{say(...text)}</Link></li>)}</ul>
+    </div>
+  );
 
   return (
     <header className="nav">
@@ -89,12 +120,11 @@ export function Header() {
               </div>
             );
           })}
-          <Link href={SIGN_UP} onClick={close} className="btn btn-green btn-sm">{say("Créer un compte", "Create an account")}</Link>
+          {account("account")}
           <Link href="/don" onClick={close} className="btn btn-orange btn-sm">{say("Soutenir la mission", "Support the mission")}</Link>
-          <Link href="/connexion" onClick={close} className="nav-login">{say("J'ai déjà un compte : me connecter", "I already have an account: sign in")}</Link>
         </nav>
         <div className="nav-tools">
-          <Link href={SIGN_UP} onClick={close} className="btn btn-green btn-sm nav-join">{say("S'inscrire", "Sign up")}</Link>
+          {account("join")}
           <LangSwitch path={path} />
           <button type="button" className="nav-icon" aria-label={say("Rechercher", "Search")} onClick={() => { close(); search.current?.showModal(); }}><Icon name="search" /></button>
           <button type="button" className="nav-icon nav-toggle" aria-label={open ? say("Fermer le menu", "Close the menu") : say("Ouvrir le menu", "Open the menu")} aria-expanded={open} aria-controls="menu" onClick={() => { setOpen(!open); setSub(""); }}><Icon name={open ? "close" : "menu"} /></button>

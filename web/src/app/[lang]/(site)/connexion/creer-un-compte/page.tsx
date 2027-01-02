@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: PageProps<"/[lang]/connexio
   return (
     <LoginShell title={say("Créer mon compte", "Create my account")} intro={student ? say("Un compte gratuit pour suivre nos formations et garder votre progression.", "A free account to take our courses and keep your progress.") : say("Vous confirmez votre e-mail, notre équipe valide votre compte, puis votre espace s'ouvre.", "You confirm your e-mail, our team approves your account, then your member area opens.")}>
       <ActionForm action={register} submit={say("Créer mon compte", "Create my account")} className="form" button="btn btn-gold">
-        {student ? <><input type="hidden" name="kind" value="student" />{back && <input type="hidden" name="retour" value={back} />}</> : <Kind partner={partner} />}
+        {student ? <><input type="hidden" name="kind" value="student" />{back && <input type="hidden" name="retour" value={back} />}</> : <Kind key={partner ? "partner" : "volunteer"} partner={partner} />}
         <div className="two">
           <Field label={say("Nom complet", "Full name")} name="name" required maxLength={120} autoComplete="name" />
           <Field label="E-mail" name="email" type="email" required maxLength={150} autoComplete="username" />

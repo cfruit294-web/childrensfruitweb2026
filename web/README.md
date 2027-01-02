@@ -264,7 +264,7 @@ Préparation → la personne « Responsable de la comptabilité » soumet → le
 ### Bénévoles et partenaires
 
 - Chacun crée son compte sur `/connexion/creer-un-compte`. Son espace s'ouvre quand son e-mail est confirmé (code à 6 chiffres), puis quand l'équipe l'a validé dans « Membres et accès » (`/gestion/acces`).
-- Le bouton « Créer un compte » du menu (`src/components/header.tsx`) ouvre le compte étudiant ; cette page mène aussi aux comptes bénévole et partenaire. Il suit « Contact ». Sous 1271 px, il est dans le menu ☰, et un bouton « S'inscrire » reste visible à côté de la recherche.
+- Le bouton « Compte » du menu (`ACCOUNT` dans `src/components/header.tsx`) déroule : Se connecter, Créer un compte (étudiant), Devenir bénévole, Devenir partenaire. Il suit « Contact ». Sous 1271 px, il est dans le menu ☰, et un second bouton « Compte » reste visible à côté de la recherche.
 - Au plus 30 inscriptions par heure depuis la même connexion internet (`limit("inscription", …)` dans `connexion/actions.ts`) : assez pour un groupe sur le même Wi-Fi, et un frein aux robots.
 - La même page règle ce que voit chaque groupe (vidéos, missions, rapport d'activité, rapport financier), avec des exceptions par personne. L'effet est immédiat.
 - Mission : brouillon → publiée → engagement avec une date promise, au plus tard à la date limite → terminée avec un compte rendu → validée ou à compléter. Les retards sont signalés dans la gestion et dans l'espace du membre. Les rappels s'envoient à la main.
