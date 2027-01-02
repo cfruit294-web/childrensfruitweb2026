@@ -36,6 +36,8 @@ const EXACT: Record<string, string> = {
   "L'e-mail n'est pas parti. Vérifiez l'adresse, puis réessayez.": "The e-mail was not sent. Check the address, then try again.",
   "Vérifiez l'adresse e-mail, par exemple nom@exemple.com.": "Check the e-mail address, for example name@example.com.",
   "Votre adresse est déjà confirmée.": "Your address is already confirmed.",
+  "C'est déjà l'adresse de votre compte. Demandez un nouveau code.": "This is already the address of your account. Request a new code.",
+  "Cette adresse ne peut pas être utilisée. Si vous avez déjà un compte, connectez-vous.": "This address cannot be used. If you already have an account, sign in.",
   "Ce code n'est plus valable. Demandez-en un nouveau.": "This code is no longer valid. Request a new one.",
   "Code incorrect. Vérifiez le dernier e-mail reçu.": "Incorrect code. Check the latest e-mail you received.",
   "Trop d'essais. Patientez quelques minutes, puis recommencez.": "Too many tries. Wait a few minutes, then try again.",
@@ -202,6 +204,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Merci ! L'adresse (\S+) est inscrite\.(.*)$/, (_, m, more) => `Thank you! The address ${m} is subscribed.${more && " For a first subscription, a confirmation message will arrive by e-mail. Check your spam folder too."}`],
   [/^La double authentification est active\. .* : ([A-Z0-9 -]+)$/, (_, codes) => `Two-step verification is on. Write down these backup codes and keep them in a safe place: they will not be shown again. Each one works once, if you lose your phone: ${codes}`],
   [/^Demande envoyée à (.+)\.$/, (_, m) => `Request sent to ${m}.`],
+  [/^Adresse changée\. Un nouveau code est parti à (.+)\. Regardez aussi dans les indésirables\.$/, (_, m) => `Address changed. A new code was sent to ${m}. Check your spam folder too.`],
   [/^Un nouveau code est parti à (.+)\. Regardez aussi dans les indésirables\.$/, (_, m) => `A new code was sent to ${m}. Check your spam folder too.`],
   [/^Une erreur est survenue\. Rien n'a été enregistré\. Code : (\w+)$/, (_, c) => `Something went wrong. Nothing was saved. Code: ${c}`],
 ];

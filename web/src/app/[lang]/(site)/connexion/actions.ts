@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { attempt, type State } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { checkNewPassword, checkPassword, clientIp, closeAllSessions, closeSession, getUser, hashPassword, limit, newToken, openSession, sameText, sha256, TWOFA_SETUP } from "@/lib/auth";
+import { checkNewPassword, checkPassword, clientIp, closeAllSessions, closeOtherSessions, closeSession, getUser, hashPassword, limit, newToken, openSession, sameText, sha256, TWOFA_SETUP } from "@/lib/auth";
 import { one, tx, type Q } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import { reader } from "@/lib/form";
@@ -86,6 +86,26 @@ export async function resendCode(): Promise<State> {
     await sendCode(user);
     revalidatePath("/[lang]", "layout"); // la page montre alors la case du code
     return `Un nouveau code est parti à ${user.email}. Regardez aussi dans les indésirables.`;
+  });
+}
+/** Adresse mal écrite ou boîte inaccessible : possible seulement tant qu'aucune adresse n'est confirmée. */
+export async function changeEmail(fd: FormData): Promise<State> {
+  return attempt(async () => {
+    const user = await signedIn(), email = reader(fd).email();
+    if (user.verified || isStaff(user)) throw new UserError("Votre adresse est déjà confirmée.");
+    if (email === user.email) throw new UserError("C'est déjà l'adresse de votre compte. Demandez un nouveau code.");
+    await limit("changer-adresse", String(user.id), 5, 60);
+    await tx(async (run) => {
+      if (await one("select 1 from users where email = $1", [email], run)) throw new UserError("Cette adresse ne peut pas être utilisée. Si vous avez déjà un compte, connectez-vous.");
+      if (!(await one("update users set email = $2 where id = $1 and email_verified_at is null returning id", [user.id, email], run))) throw new UserError("Votre adresse est déjà confirmée.");
+      await run("delete from email_codes where user_id = $1", [user.id]);
+      await dropResets(run, user.id); // un lien parti à l'ancienne adresse ne doit plus ouvrir ce compte
+      await closeOtherSessions(user.id, run);
+      await audit(run, user, "Adresse e-mail corrigée avant confirmation", "user", user.id);
+    });
+    revalidatePath("/[lang]", "layout");
+    await sendCode({ id: user.id, email });
+    return `Adresse changée. Un nouveau code est parti à ${email}. Regardez aussi dans les indésirables.`;
   });
 }
 export async function verifyEmail(fd: FormData): Promise<State> {
