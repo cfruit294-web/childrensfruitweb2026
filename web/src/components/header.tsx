@@ -37,6 +37,9 @@ const LINKS: Item[] = [
   { href: "/partenariat", label: ["Contact", "Contact"] },
 ];
 
+/** Compte étudiant, ouvert dès la confirmation de l'e-mail. Sa page mène aussi aux comptes bénévole et partenaire. */
+const SIGN_UP = "/connexion/creer-un-compte?type=etudiant";
+
 /** Passe à l'autre langue en restant sur la même page. */
 function LangSwitch({ path }: { path: string }) {
   const other = useLang() === "en" ? "fr" : "en", href = to(other, path);
@@ -86,9 +89,12 @@ export function Header() {
               </div>
             );
           })}
+          <Link href={SIGN_UP} onClick={close} className="btn btn-green btn-sm">{say("Créer un compte", "Create an account")}</Link>
           <Link href="/don" onClick={close} className="btn btn-orange btn-sm">{say("Soutenir la mission", "Support the mission")}</Link>
+          <Link href="/connexion" onClick={close} className="nav-login">{say("J'ai déjà un compte : me connecter", "I already have an account: sign in")}</Link>
         </nav>
         <div className="nav-tools">
+          <Link href={SIGN_UP} onClick={close} className="btn btn-green btn-sm nav-join">{say("S'inscrire", "Sign up")}</Link>
           <LangSwitch path={path} />
           <button type="button" className="nav-icon" aria-label={say("Rechercher", "Search")} onClick={() => { close(); search.current?.showModal(); }}><Icon name="search" /></button>
           <button type="button" className="nav-icon nav-toggle" aria-label={open ? say("Fermer le menu", "Close the menu") : say("Ouvrir le menu", "Open the menu")} aria-expanded={open} aria-controls="menu" onClick={() => { setOpen(!open); setSub(""); }}><Icon name={open ? "close" : "menu"} /></button>

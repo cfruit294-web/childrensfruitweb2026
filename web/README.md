@@ -264,6 +264,7 @@ Préparation → la personne « Responsable de la comptabilité » soumet → le
 ### Bénévoles et partenaires
 
 - Chacun crée son compte sur `/connexion/creer-un-compte`. Son espace s'ouvre quand son e-mail est confirmé (code à 6 chiffres), puis quand l'équipe l'a validé dans « Membres et accès » (`/gestion/acces`).
+- Le bouton « Créer un compte » du menu (`src/components/header.tsx`) ouvre le compte étudiant ; cette page mène aussi aux comptes bénévole et partenaire. Il suit « Contact ». Sous 1271 px, il est dans le menu ☰, et un bouton « S'inscrire » reste visible à côté de la recherche.
 - La même page règle ce que voit chaque groupe (vidéos, missions, rapport d'activité, rapport financier), avec des exceptions par personne. L'effet est immédiat.
 - Mission : brouillon → publiée → engagement avec une date promise, au plus tard à la date limite → terminée avec un compte rendu → validée ou à compléter. Les retards sont signalés dans la gestion et dans l'espace du membre. Les rappels s'envoient à la main.
 - Rapports (`/gestion/publications`) : les chiffres sont figés à la préparation, relus, puis publiés. Un rapport publié ne se modifie pas : on le retire et on en prépare un autre.
