@@ -11,6 +11,15 @@ import { SITE_URL } from "@/lib/site";
 import { organization } from "@/lib/structured";
 import { Explore } from "@/components/explore";
 
+/** Jean 15, 1 à 5, texte exact : Louis Segond 1910 et World English Bible, libres de droits. */
+const VERSES: [string, string][] = [
+  ["Je suis le vrai cep, et mon Père est le vigneron.", "I am the true vine, and my Father is the farmer."],
+  ["Tout sarment qui est en moi et qui ne porte pas de fruit, il le retranche ; et tout sarment qui porte du fruit, il l'émonde, afin qu'il porte encore plus de fruit.", "Every branch in me that doesn't bear fruit, he takes away. Every branch that bears fruit, he prunes, that it may bear more fruit."],
+  ["Déjà vous êtes purs, à cause de la parole que je vous ai annoncée.", "You are already pruned clean because of the word which I have spoken to you."],
+  ["Demeurez en moi, et je demeurerai en vous. Comme le sarment ne peut de lui-même porter du fruit, s'il ne demeure attaché au cep, ainsi vous ne le pouvez non plus, si vous ne demeurez en moi.", "Remain in me, and I in you. As the branch can't bear fruit by itself, unless it remains in the vine, so neither can you, unless you remain in me."],
+  ["Je suis le cep, vous êtes les sarments. Celui qui demeure en moi et en qui je demeure porte beaucoup de fruit, car sans moi vous ne pouvez rien faire.", "I am the vine. You are the branches. He who remains in me, and I in him, the same bears much fruit, for apart from me you can do nothing."],
+];
+
 export async function generateMetadata(): Promise<Metadata> {
   const say = await getSay();
   return pageMeta({
@@ -36,6 +45,14 @@ export default async function Page() {
             <p className="actions"><Link href="/programmes" className="btn btn-green">{say("Voir nos programmes", "See our programmes")}</Link><Link href="/webtv" className="btn btn-outline">{say("Regarder la Web TV", "Watch the Web TV")}</Link></p>
           </div>
           <Image src="/accueil/choeur.webp" alt={say("Le chœur de Children's Fruit sur scène", "The Children's Fruit choir on stage")} width={1800} height={1197} sizes="(max-width: 1000px) 100vw, 560px" className="rounded" />
+        </div>
+      </section>
+      <section className="section h-vision">
+        <div className="container narrow">
+          <h2>{say("D'où vient notre vision", "Where our vision comes from")}</h2>
+          <p>{say("La vision de Children's Fruit vient de ces paroles de Jésus.", "The vision of Children's Fruit comes from these words of Jesus.")}</p>
+          <blockquote>{VERSES.map((v, i) => <p key={i}><sup>{i + 1}</sup> {say(...v)}</p>)}</blockquote>
+          <p className="h-vision-ref"><strong>{say("Jean 15, 1 à 5", "John 15:1-5")}</strong> {say("Bible Louis Segond, 1910", "World English Bible")}</p>
         </div>
       </section>
       <div className="section tint h-pillars-page"><MissionPillars /></div>

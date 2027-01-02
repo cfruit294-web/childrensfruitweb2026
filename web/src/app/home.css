@@ -134,6 +134,12 @@ main > .section:has(.h-title), #mission { padding-block: clamp(3.5rem, 7vw, 6rem
 
 .h-posts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2.5rem 2rem; }
 .h-posts > .post { flex: 0 1 380px; }
+/* À propos : le texte biblique d'où vient la vision. */
+.h-vision { background: #f7f2e8; text-align: center; }
+.h-vision :is(h2, blockquote) { font-family: var(--serif), Georgia, serif; }
+.h-vision blockquote { margin: 2rem 0 1.5rem; padding: 0; border: 0; text-align: left; font-size: clamp(1.1rem, 2.2vw, 1.3rem); line-height: 1.7; color: var(--navy); }
+.h-vision blockquote p { margin: 0 0 .9rem; } .h-vision sup { margin-right: .15rem; color: var(--green); font-size: .7em; font-weight: 700; line-height: 0; }
+.h-vision-ref { margin: 0; } .h-vision-ref strong { display: block; color: var(--green-dark); font-size: 1.1rem; }
 .h-page { padding-block: clamp(2.5rem, 6vw, 4.5rem); text-align: center; }
 .h-page h1 { margin: 0 0 .5rem; }
 .h-page > .container > p { margin: 0 0 .75rem; }

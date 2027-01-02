@@ -1,6 +1,9 @@
 import "server-only";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import nodemailer from "nodemailer";
 import { one, q, type Q } from "@/lib/db";
+import { LOGO_CID, mailBody } from "@/lib/mail-body";
 import { mailConfig, mailProblem, type MailConfig } from "@/lib/mail-config";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { can, FUNCTIONS_SQL, STAFF_SQL, type Fn, type Permission, type Role } from "@/lib/permissions";
@@ -10,6 +13,10 @@ import { speak, to as inLang, type Lang, type Say } from "@/lib/lang";
 /** Réglages : voir mail-config.ts. */
 export const mailReady = () => mailConfig(process.env) !== null;
 const transport = ({ server }: MailConfig) => nodemailer.createTransport({ ...server, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 });
+
+/** Le logo voyage dans le message : il s'affiche sans rien télécharger. */
+let logo: Buffer | undefined;
+const signed = () => ({ filename: "logo-childrens-fruit.png", content: (logo ??= readFileSync(path.join(process.cwd(), "src/assets/logo.png"))), contentType: "image/png", cid: LOGO_CID, contentDisposition: "inline" as const });
 
 type Note = { title: string; body?: string; link?: string; donationId?: number; fileId?: string };
 /** Message écrit dans les deux langues : (say) => ({ title: say("Merci", "Thank you") }). Le lien s'écrit en français. */
@@ -38,13 +45,13 @@ export async function notifyMember(run: Q, u: { id: number; email: string }, not
 export const mailOnly = async (run: Q, email: string, note: Note, lang: Lang = "fr") => (await insert(run, note, null, email, false, lang))[0].id;
 
 /** Envoi immédiat, sans copie dans la base : codes de vérification. */
-export const sendNow = async (to: string, subject: string, text: string): Promise<boolean> => !(await trySend(to, subject, text));
+export const sendNow = async (to: string, subject: string, text: string, lang: Lang = "fr"): Promise<boolean> => !(await trySend(to, subject, text, lang));
 /** Rend la cause de l'échec et la réponse du serveur, ou rien si le serveur a accepté le message. */
-export async function trySend(to: string, subject: string, text: string): Promise<string | null> {
+export async function trySend(to: string, subject: string, text: string, lang: Lang = "fr"): Promise<string | null> {
   const c = mailConfig(process.env);
   if (!c) return "Les e-mails ne sont pas activés sur le serveur.";
   try {
-    await transport(c).sendMail({ from: c.from, to, subject, text: `${text}\n\n${SITE_NAME}` });
+    await transport(c).sendMail({ from: c.from, to, subject, ...mailBody({ body: text, lang }), attachments: [signed()] });
     return null;
   } catch (e) { console.error("[e-mail]", String((e as Error).message).slice(0, 200)); const reply = String((e as { response?: string }).response ?? "").replace(/\s+/g, " ").slice(0, 160); return mailProblem(e as { code?: string }) + (reply ? ` Réponse du serveur : ${reply}` : ""); }
 }
@@ -66,8 +73,8 @@ export async function flushMail(): Promise<{ sent: number; failed: number }> {
       const file = n.file_id ? await loadFile(n.file_id) : null;
       await server.sendMail({
         from: c.from, to: n.email_to, subject: `${n.title} — ${SITE_NAME}`,
-        text: [n.title, n.body, n.link && (n.link.startsWith("/") ? SITE_URL + inLang(n.lang, n.link) : n.link), SITE_NAME].filter(Boolean).join("\n\n"),
-        attachments: file ? [{ filename: file.name, content: Buffer.from(file.data), contentType: file.mime }] : undefined,
+        ...mailBody({ title: n.title, body: n.body, link: n.link && (n.link.startsWith("/") ? SITE_URL + inLang(n.lang, n.link) : n.link), lang: n.lang }),
+        attachments: [signed(), ...(file ? [{ filename: file.name, content: Buffer.from(file.data), contentType: file.mime }] : [])],
       });
       await q("update notifications set email_status = 'sent', last_error = '' where id = $1", [n.id]);
       result.sent++;

@@ -268,6 +268,7 @@ Préparation → la personne « Responsable de la comptabilité » soumet → le
 - Mission : brouillon → publiée → engagement avec une date promise, au plus tard à la date limite → terminée avec un compte rendu → validée ou à compléter. Les retards sont signalés dans la gestion et dans l'espace du membre. Les rappels s'envoient à la main.
 - Rapports (`/gestion/publications`) : les chiffres sont figés à la préparation, relus, puis publiés. Un rapport publié ne se modifie pas : on le retire et on en prépare un autre.
 - « Membres et accès » montre tout le monde, étudiants compris, les comptes à traiter en premier. Filtres : À valider, Validés, Étudiants, E-mail à confirmer. Le tableau de bord compte les inscriptions (`memberCounts`, `src/lib/stats.ts`).
+- Tous les e-mails passent par `src/lib/mail-body.ts` : message, puis signature (logo joint, équipe, deux numéros WhatsApp de `src/lib/site.ts`). Seules les adresses du site deviennent des liens.
 - Le code part tout seul à l'inscription, et à la connexion si l'adresse n'est pas encore confirmée et qu'aucun code ne sert plus. Si l'e-mail ne part pas, la page le dit et propose « Recevoir un code » (`src/components/espace/confirm-email.tsx`). Un étudiant confirmé entre sans accord de l'équipe.
 
 ### Commentaires des vidéos
