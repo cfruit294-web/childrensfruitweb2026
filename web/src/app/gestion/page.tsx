@@ -13,7 +13,7 @@ import { formatMoney } from "@/lib/money";
 import { currentYear, listYears } from "@/lib/fiscal";
 import { readPeriod, type Period } from "@/lib/period";
 import { can, type User } from "@/lib/permissions";
-import { bookStats, budgets, donorStats, giftsBy, giftStats, projectStats, usedCurrencies } from "@/lib/stats";
+import { bookStats, budgets, donorStats, giftsBy, giftStats, memberCounts, projectStats, usedCurrencies } from "@/lib/stats";
 import { retryReceipts } from "./actions";
 
 const PATH = "/gestion";
@@ -34,10 +34,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 async function Numbers({ user, period }: { user: User; period: Period }) {
   const gifts = can(user, "donations.view"), books = can(user, "books.view");
-  const [g, d, pr, b, news, missions] = await Promise.all([
+  const [g, d, pr, b, news, missions, people] = await Promise.all([
     gifts || books ? giftStats(period) : null, gifts ? donorStats(period) : null, books ? projectStats() : null, books ? bookStats(period) : null,
     can(user, "newsletter.manage") ? one<{ n: number; fresh: number }>("select count(*)::int n, count(*) filter (where subscribed_at >= date_trunc('month', now()))::int fresh from subscribers where unsubscribed_at is null") : null,
     can(user, "missions.manage") ? one<{ open: number; todo: number }>("select (select count(*) from missions where status = 'open')::int as open, (select count(*) from commitments where status = 'submitted')::int todo") : null,
+    can(user, "users.manage") ? memberCounts() : null,
   ]);
   const main = <T extends { currency: string }>(list: T[]) => list.find((x) => x.currency === "XOF") ?? list[0];
   const of = (s: string) => b!.expenses.filter((x) => x.status === s), count = (s: string) => of(s).reduce((n, x) => n + x.n, 0);
@@ -51,6 +52,7 @@ async function Numbers({ user, period }: { user: User; period: Period }) {
         {b && <Kpi title="Dépenses" icon="receipt" tone="red" value={<Sums list={b.now.map((x) => ({ currency: x.currency, amount: x.expense }))} />} lines={["Argent sorti, écarts de caisse compris", `${count("submitted")} en validation`, `${count("approved")} à payer`]} link={["/gestion/depenses", "Voir les dépenses"]} />}
         {b && <Kpi title="Argent disponible aujourd'hui" icon="wallet" value={<Sums list={b.cash} />} lines={[...b.now.slice(0, 1).flatMap((x) => [`Recettes de la période : ${formatMoney(x.income, x.currency)}`, `Dépenses de la période : ${formatMoney(x.expense, x.currency)}`])]} link={["/gestion/finances", "Vue financière"]} />}
         {missions && !books && <Kpi title="Missions ouvertes" icon="youth" tone="blue" value={missions.open} lines={[`${missions.todo} à valider`]} link={["/gestion/missions", "Voir les missions"]} />}
+        {people && <Kpi title="Inscriptions sur le site" icon="youth" tone="blue" value={people.total} lines={[plural(people.fresh, "nouvelle sur 7 jours", "nouvelles sur 7 jours"), `${people.unconfirmed} avec un e-mail à confirmer`, `${people.waiting} à valider`]} link={["/gestion/acces", "Voir les personnes"]} />}
         {news && <Kpi title="Abonnés à la newsletter" icon="mail" tone="blue" value={news.n} lines={[plural(news.fresh, "nouveau ce mois-ci", "nouveaux ce mois-ci")]} link={["/gestion/newsletter", "Voir les adresses"]} />}
       </div>
       {g && gifts && g.pdf > 0 && <div className="note note-warn"><p>{g.pdf} décharge(s) attendent leur PDF. Le nom du signataire, la signature et le cachet doivent être ajoutés dans les paramètres.</p>{can(user, "donations.verify") && <ActionForm action={retryReceipts} submit="Créer les PDF en attente" className="" button="btn btn-outline btn-sm" />}</div>}

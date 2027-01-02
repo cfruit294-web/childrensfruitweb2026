@@ -78,3 +78,10 @@ export async function usedCurrencies(asked: unknown): Promise<{ list: string[]; 
   const list = rows.length ? rows.map((r) => r.currency) : ["XOF"];
   return { list, currency: typeof asked === "string" && list.includes(asked) ? asked : list[0] };
 }
+
+/** Comptes ouverts depuis le site : étudiants, bénévoles et partenaires, sans les comptes fermés. */
+export const memberCounts = async () => (await one<{ total: number; students: number; members: number; unconfirmed: number; waiting: number; fresh: number }>(
+  `select count(*)::int total, count(*) filter (where role = 'student')::int students, count(*) filter (where role <> 'student')::int members,
+     count(*) filter (where email_verified_at is null)::int unconfirmed, count(*) filter (where role <> 'student' and approved_at is null)::int waiting,
+     count(*) filter (where created_at > now() - interval '7 days')::int fresh
+   from users where active and role in ('partner','volunteer','student')`))!;
